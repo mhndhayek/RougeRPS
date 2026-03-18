@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="Rogue RPS – A roguelike Rock Paper Scissors game with abilities, cards, and strategic depth.">
+  <meta name="theme-color" content="#0a0a1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Rogue RPS</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<div id="game-container">
+
+  <!-- ══════ MENU ══════ -->
+  <div id="screen-menu" class="screen active">
+    <div class="menu-content">
+      <div class="menu-weapons">
+        <div class="menu-wf">✊</div>
+        <div class="menu-wf d1">✋</div>
+        <div class="menu-wf d2">✌️</div>
+      </div>
+      <h1 class="title">ROGUE<span class="title-accent">RPS</span></h1>
+      <p class="subtitle">Roguelike Rock Paper Scissors</p>
+      <div class="menu-buttons">
+        <button id="btn-start" class="btn btn-primary"><span class="btn-icon">⚔️</span> Start Run</button>
+        <button id="btn-settings" class="btn btn-ghost"><span class="btn-icon">⚙️</span> Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ BATTLE ══════ -->
+  <div id="screen-battle" class="screen hidden">
+    <div id="biome-bg" class="biome-bg biome-forest"></div>
+
+    <div class="battle-header">
+      <div class="floor-info">
+        <span id="floor-text" class="floor-badge">Floor 1</span>
+        <span id="biome-text" class="biome-label">Dark Forest</span>
+      </div>
+      <div class="header-buttons">
+        <button class="icon-btn" id="btn-battle-log" title="Battle Log">📜</button>
+        <button class="icon-btn" id="btn-battle-settings">⚙️</button>
+      </div>
+    </div>
+
+    <div class="enemy-area">
+      <div id="enemy-sprite" class="enemy-sprite"></div>
+      <div id="enemy-name" class="enemy-name">Slime</div>
+      <div class="bar-row">
+        <span class="bar-ico">❤️</span>
+        <div class="bar-container bar-hp"><div id="enemy-hp-bar" class="bar-fill hp-fill" style="width:100%"></div></div>
+        <span id="enemy-hp-text" class="bar-val">15/15</span>
+      </div>
+      <div class="bar-row" id="enemy-def-row">
+        <span class="bar-ico">🛡️</span>
+        <div class="bar-container bar-def"><div id="enemy-def-bar" class="bar-fill def-fill" style="width:0%"></div></div>
+        <span id="enemy-def-text" class="bar-val">0</span>
+      </div>
+      <div id="enemy-status" class="enemy-status"></div>
+      <div id="boss-ability-bar" class="boss-ability-bar hidden"></div>
+    </div>
+
+    <div class="battle-arena" id="battle-arena">
+      <div class="arena-throws">
+        <div class="throw-col"><div class="throw-label">YOU</div><div id="player-throw" class="throw-icon">?</div></div>
+        <div class="vs-col"><div id="vs-text" class="vs-text">VS</div><div id="damage-float" class="damage-float hidden"></div></div>
+        <div class="throw-col"><div class="throw-label">FOE</div><div id="enemy-throw" class="throw-icon">?</div></div>
+      </div>
+      <div id="battle-result" class="battle-result">Choose your throw!</div>
+      <div id="predict-hint" class="predict-hint hidden"></div>
+      <div id="continue-hint" class="continue-hint hidden">Tap to continue</div>
+      <div id="event-log" class="event-log"></div>
+    </div>
+
+    <div id="drop-overlay" class="drop-overlay hidden">
+      <div class="drop-card">
+        <div id="drop-rarity" class="drop-rarity">UNCOMMON</div>
+        <div id="drop-icon" class="drop-icon">🔥</div>
+        <div id="drop-name" class="drop-name">Fire Rock</div>
+        <div id="drop-desc" class="drop-desc">+2 damage</div>
+      </div>
+    </div>
+
+    <div id="detail-popup" class="detail-popup hidden">
+      <div class="detail-card">
+        <div id="detail-header" class="detail-header"></div>
+        <div id="detail-body" class="detail-body"></div>
+      </div>
+    </div>
+
+    <div id="battle-log-overlay" class="battle-log-overlay hidden">
+      <div class="battle-log-card">
+        <div class="battle-log-header">
+          <span class="battle-log-title">Battle Log</span>
+          <button class="battle-log-close" id="btn-log-close">✕</button>
+        </div>
+        <div id="battle-log-body" class="battle-log-body"></div>
+      </div>
+    </div>
+
+    <div class="player-area">
+      <div class="bar-row">
+        <span class="bar-ico">❤️</span>
+        <div class="bar-container bar-hp"><div id="player-hp-bar" class="bar-fill hp-fill" style="width:100%"></div></div>
+        <span id="player-hp-text" class="bar-val">50/50</span>
+      </div>
+      <div class="bar-row" id="player-shield-row">
+        <span class="bar-ico">🔰</span>
+        <div class="bar-container bar-shield"><div id="player-shield-bar" class="bar-fill shield-fill" style="width:0%"></div></div>
+        <span id="player-shield-text" class="bar-val">0</span>
+      </div>
+      <div class="player-extras">
+        <span id="player-def-text" class="stat-badge hidden">🛡️ DEF 0</span>
+        <div id="abilities-list" class="abilities-list"></div>
+      </div>
+    </div>
+
+    <div id="cards-hand" class="cards-hand"></div>
+
+    <div id="rps-choices" class="rps-choices">
+      <button id="btn-rock" class="rps-btn" data-choice="rock">
+        <div class="rps-icon"></div>
+        <span class="rps-label">Rock</span>
+        <span class="rps-weapon-label"></span>
+      </button>
+      <button id="btn-paper" class="rps-btn" data-choice="paper">
+        <div class="rps-icon"></div>
+        <span class="rps-label">Paper</span>
+        <span class="rps-weapon-label"></span>
+      </button>
+      <button id="btn-scissors" class="rps-btn" data-choice="scissors">
+        <div class="rps-icon"></div>
+        <span class="rps-label">Scissors</span>
+        <span class="rps-weapon-label"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════ ABILITY SELECT ══════ -->
+  <div id="screen-abilities" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content">
+      <div class="ability-title">Choose an Ability</div>
+      <div id="ability-cards" class="ability-cards"></div>
+    </div>
+  </div>
+
+  <!-- ══════ GAME OVER ══════ -->
+  <div id="screen-gameover" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content">
+      <div class="gameover-title">DEFEATED</div>
+      <div id="gameover-floor" class="floor-subtitle">Floor 1</div>
+      <div class="stats-box" id="gameover-stats"></div>
+      <div class="end-buttons">
+        <button id="btn-retry" class="btn btn-primary"><span class="btn-icon">⚔️</span> Try Again</button>
+        <button id="btn-menu-go" class="btn btn-ghost"><span class="btn-icon">🏠</span> Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ VICTORY ══════ -->
+  <div id="screen-victory" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content">
+      <div class="victory-title">VICTORY!</div>
+      <p class="subtitle">The Chaos Dragon has fallen!</p>
+      <div class="stats-box" id="victory-stats"></div>
+      <div class="end-buttons">
+        <button id="btn-endless" class="btn btn-primary"><span class="btn-icon">♾️</span> Endless</button>
+        <button id="btn-victory-menu" class="btn btn-ghost"><span class="btn-icon">🏠</span> Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ SETTINGS ══════ -->
+  <div id="screen-settings" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content">
+      <div class="settings-title">Settings</div>
+      <div class="settings-panel">
+        <div class="setting-row">
+          <span class="setting-label">🔊 Sound</span>
+          <label class="toggle"><input type="checkbox" id="setting-sound" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">🎵 Volume</span>
+          <div class="volume-control"><input type="range" id="setting-volume" min="0" max="100" value="30"><span id="volume-value">30%</span></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">🎶 Music</span>
+          <label class="toggle"><input type="checkbox" id="setting-music" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">🎶 Music Vol</span>
+          <div class="volume-control"><input type="range" id="setting-music-volume" min="0" max="100" value="35"><span id="music-volume-value">35%</span></div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">🖥️ Fullscreen</span>
+          <label class="toggle"><input type="checkbox" id="setting-fullscreen"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="settings-keys"><b>F</b> Fullscreen &nbsp; <b>1/R</b> Rock &nbsp; <b>2/P</b> Paper &nbsp; <b>3/S</b> Scissors &nbsp; <b>L</b> Log</div>
+      </div>
+      <button id="btn-settings-back" class="btn btn-ghost"><span class="btn-icon">←</span> Back</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script>
+</body>
+</html>

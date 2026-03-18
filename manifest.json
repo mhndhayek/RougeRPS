@@ -1,0 +1,15 @@
+{
+  "name": "Rogue RPS",
+  "short_name": "RogueRPS",
+  "description": "A roguelike Rock Paper Scissors game with abilities, cards, and strategic depth.",
+  "start_url": "/index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#070714",
+  "theme_color": "#0a0a1a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

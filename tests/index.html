@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rogue RPS – Tests</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #e8e0d4;
+      padding: 2rem;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h1 { margin-bottom: 1.5rem; color: #ffd700; }
+    h2 { margin-bottom: 1rem; }
+    h2 .fail { color: #e74c3c; }
+    .suite {
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(20, 20, 50, 0.8);
+    }
+    .suite h3 { margin-bottom: 0.5rem; font-size: 1rem; }
+    .suite.pass h3 { color: #2ecc71; }
+    .suite.fail h3 { color: #e74c3c; }
+    .test {
+      padding: 0.3rem 0.5rem;
+      font-size: 0.9rem;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .test:last-child { border-bottom: none; }
+    .test.pass { color: #a0d8a0; }
+    .test.fail { color: #e74c3c; }
+    .error {
+      display: block;
+      padding: 0.25rem 0 0.25rem 1rem;
+      font-size: 0.8rem;
+      color: #ff6b6b;
+      font-style: italic;
+    }
+    #loading { color: #888; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>Rogue RPS – Unit Tests</h1>
+  <div id="loading">Running tests...</div>
+  <div id="test-results"></div>
+
+  <script type="module">
+    import './combat.test.js';
+    import './player.test.js';
+    import './enemy.test.js';
+    import './abilities.test.js';
+    import './cards.test.js';
+    import './weapons.test.js';
+    import './drops.test.js';
+    import './boss.test.js';
+    import { renderResults } from './framework.js';
+
+    document.getElementById('loading').style.display = 'none';
+    const results = renderResults();
+
+    // Log summary for CI/automation
+    console.log(`Tests: ${results.passed}/${results.total} passed, ${results.failed} failed`);
+    if (results.failed > 0) {
+      console.error('SOME TESTS FAILED');
+    } else {
+      console.log('ALL TESTS PASSED');
+    }
+  </script>
+</body>
+</html>
