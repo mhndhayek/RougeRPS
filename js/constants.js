@@ -1,3 +1,7 @@
+// ─── Asset Icon Helpers ──────────────────────────────────────────────
+const cardImg = (name) => `<img src="assets/card_${name}.png" class="icon-img">`;
+const abilImg = (name) => `<img src="assets/ability_${name}.png" class="icon-img">`;
+
 // ─── Game Configuration ──────────────────────────────────────────────
 export const GAME_CONFIG = {
   PLAYER_START_HP: 60,
@@ -14,6 +18,14 @@ export const GAME_CONFIG = {
   ENDLESS_SCALE_FACTOR: 0.15,
   AUTO_CONTINUE_DELAY: 1200,
   AUTO_CONTINUE_DROP_DELAY: 2000,
+  GOLD_PER_WIN_MIN: 10,
+  GOLD_PER_WIN_MAX: 20,
+  BOSS_KILL_BONUS: 50,
+  GOLD_CARRYOVER: 0.5,
+  SHOP_INTERVAL_MIN: 3,
+  SHOP_INTERVAL_MAX: 5,
+  CAMP_HEAL_PERCENT: 0.3,
+  GOLD_GOBLIN_REWARD: 500,
 };
 
 // ─── RPS Choices ─────────────────────────────────────────────────────
@@ -48,6 +60,9 @@ export const STATE = Object.freeze({
   RESOLUTION: 'resolution',
   ENEMY_DEFEATED: 'enemy_defeated',
   ABILITY_SELECT: 'ability_select',
+  SHOP: 'shop',
+  MAP: 'map',
+  CAMP: 'camp',
   GAME_OVER: 'game_over',
   VICTORY: 'victory',
   SETTINGS: 'settings',
@@ -272,6 +287,20 @@ export const ENEMY_TYPES = [
   },
 ];
 
+// Special encounters (not tied to a floor)
+export const SPECIAL_ENEMIES = {
+  gold_goblin: {
+    id: 'gold_goblin',
+    name: 'Gold Goblin',
+    emoji: '👺',
+    hp: 25,
+    damage: 4,
+    defense: 3,
+    floor: 0,
+    description: 'A rare goblin hoarding gold, with impressive sideburns.',
+  },
+};
+
 // ─── Boss Ability Definitions ───────────────────────────────────────
 export const BOSS_ABILITIES = {
   skeleton: {
@@ -316,7 +345,7 @@ export const ABILITIES = [
   {
     id: 'power_strike',
     name: 'Power Strike',
-    icon: '⚔️',
+    icon: abilImg('power_strike'),
     description: '+3 base damage.',
     rarity: 'common',
     type: 'offensive',
@@ -325,7 +354,7 @@ export const ABILITIES = [
   {
     id: 'critical_hit',
     name: 'Critical Hit',
-    icon: '💥',
+    icon: abilImg('critical_eye'),
     description: '20% chance to deal double damage.',
     rarity: 'rare',
     type: 'offensive',
@@ -334,7 +363,7 @@ export const ABILITIES = [
   {
     id: 'armor_pierce',
     name: 'Armor Pierce',
-    icon: '🗡️',
+    icon: abilImg('poison_blade'),
     description: 'Ignore 50% of enemy defense.',
     rarity: 'rare',
     type: 'offensive',
@@ -343,7 +372,7 @@ export const ABILITIES = [
   {
     id: 'combo_master',
     name: 'Combo Master',
-    icon: '🔥',
+    icon: abilImg('combo_master'),
     description: '+1 damage per win streak.',
     rarity: 'uncommon',
     type: 'offensive',
@@ -352,7 +381,7 @@ export const ABILITIES = [
   {
     id: 'gold_fever',
     name: 'Gold Fever',
-    icon: '✨',
+    icon: abilImg('gold_rush'),
     description: '+15% gold variant chance.',
     rarity: 'uncommon',
     type: 'offensive',
@@ -361,7 +390,7 @@ export const ABILITIES = [
   {
     id: 'berserker',
     name: 'Berserker',
-    icon: '😡',
+    icon: abilImg('berserker'),
     description: '+1 damage per 10 HP missing.',
     rarity: 'rare',
     type: 'offensive',
@@ -370,7 +399,7 @@ export const ABILITIES = [
   {
     id: 'execute',
     name: 'Execute',
-    icon: '☠️',
+    icon: abilImg('last_stand'),
     description: '+10 damage when enemy below 25% HP.',
     rarity: 'epic',
     type: 'offensive',
@@ -380,7 +409,7 @@ export const ABILITIES = [
   {
     id: 'iron_skin',
     name: 'Iron Skin',
-    icon: '🛡️',
+    icon: abilImg('iron_wall'),
     description: '+3 defense.',
     rarity: 'common',
     type: 'defensive',
@@ -389,7 +418,7 @@ export const ABILITIES = [
   {
     id: 'regeneration',
     name: 'Regeneration',
-    icon: '💚',
+    icon: abilImg('regeneration'),
     description: 'Heal 2 HP after each win.',
     rarity: 'uncommon',
     type: 'defensive',
@@ -398,7 +427,7 @@ export const ABILITIES = [
   {
     id: 'shield_wall',
     name: 'Shield Wall',
-    icon: '🔰',
+    icon: abilImg('shield_wall'),
     description: 'Gain 3 shield on each win.',
     rarity: 'uncommon',
     type: 'defensive',
@@ -407,7 +436,7 @@ export const ABILITIES = [
   {
     id: 'block_master',
     name: 'Block Master',
-    icon: '🧱',
+    icon: abilImg('deflection'),
     description: '25% chance to take no damage on loss.',
     rarity: 'rare',
     type: 'defensive',
@@ -416,7 +445,7 @@ export const ABILITIES = [
   {
     id: 'second_wind',
     name: 'Second Wind',
-    icon: '🌬️',
+    icon: abilImg('second_wind'),
     description: 'Once per battle, heal 15 HP at low health.',
     rarity: 'epic',
     type: 'defensive',
@@ -425,7 +454,7 @@ export const ABILITIES = [
   {
     id: 'thorns',
     name: 'Thorns',
-    icon: '🌹',
+    icon: abilImg('thorns'),
     description: 'Reflect 3 damage when hit.',
     rarity: 'uncommon',
     type: 'defensive',
@@ -434,7 +463,7 @@ export const ABILITIES = [
   {
     id: 'evasion',
     name: 'Evasion',
-    icon: '💨',
+    icon: abilImg('evasion'),
     description: '15% chance to dodge attacks.',
     rarity: 'rare',
     type: 'defensive',
@@ -444,7 +473,7 @@ export const ABILITIES = [
   {
     id: 'card_draw',
     name: 'Card Draw',
-    icon: '🃏',
+    icon: abilImg('collector'),
     description: 'Gain 2 random cards each battle.',
     rarity: 'uncommon',
     type: 'utility',
@@ -453,7 +482,7 @@ export const ABILITIES = [
   {
     id: 'lucky',
     name: 'Lucky',
-    icon: '🍀',
+    icon: abilImg('lucky'),
     description: 'Ties deal 50% damage instead of 0.',
     rarity: 'rare',
     type: 'utility',
@@ -462,7 +491,7 @@ export const ABILITIES = [
   {
     id: 'scavenger',
     name: 'Scavenger',
-    icon: '🔍',
+    icon: abilImg('critical_eye'),
     description: 'Gain a card every 2 wins.',
     rarity: 'uncommon',
     type: 'utility',
@@ -471,7 +500,7 @@ export const ABILITIES = [
   {
     id: 'collector',
     name: 'Collector',
-    icon: '💎',
+    icon: abilImg('gold_rush'),
     description: 'Gold variants also grant a card.',
     rarity: 'rare',
     type: 'utility',
@@ -480,7 +509,7 @@ export const ABILITIES = [
   {
     id: 'momentum',
     name: 'Momentum',
-    icon: '🚀',
+    icon: abilImg('elemental_mastery'),
     description: 'After 3 wins in a row, ignore defense.',
     rarity: 'epic',
     type: 'utility',
@@ -489,7 +518,7 @@ export const ABILITIES = [
   {
     id: 'mind_read',
     name: 'Mind Read',
-    icon: '🔮',
+    icon: abilImg('life_steal'),
     description: '30% chance to see enemy choice.',
     rarity: 'epic',
     type: 'utility',
@@ -502,7 +531,7 @@ export const CARDS = [
   {
     id: 'pierce',
     name: 'Pierce',
-    icon: '🗡️',
+    icon: cardImg('double_edge'),
     description: 'Ignore enemy defense this round.',
     rarity: 'uncommon',
     effect: { type: 'pierce' },
@@ -510,7 +539,7 @@ export const CARDS = [
   {
     id: 'shield',
     name: 'Shield',
-    icon: '🛡️',
+    icon: cardImg('shield'),
     description: 'Gain 10 shield.',
     rarity: 'common',
     effect: { type: 'shield', value: 10 },
@@ -518,7 +547,7 @@ export const CARDS = [
   {
     id: 'heal',
     name: 'Heal',
-    icon: '❤️',
+    icon: cardImg('heal'),
     description: 'Restore 12 HP.',
     rarity: 'common',
     effect: { type: 'heal', value: 12 },
@@ -526,7 +555,7 @@ export const CARDS = [
   {
     id: 'power',
     name: 'Power Up',
-    icon: '💪',
+    icon: cardImg('fireball'),
     description: 'Double damage this round.',
     rarity: 'rare',
     effect: { type: 'power', multiplier: 2 },
@@ -534,7 +563,7 @@ export const CARDS = [
   {
     id: 'predict',
     name: 'Predict',
-    icon: '🔮',
+    icon: cardImg('predict'),
     description: 'See the enemy\'s next choice.',
     rarity: 'rare',
     effect: { type: 'predict' },
@@ -542,7 +571,7 @@ export const CARDS = [
   {
     id: 'mirror',
     name: 'Mirror',
-    icon: '🪞',
+    icon: cardImg('mirror'),
     description: 'Ties count as wins this round.',
     rarity: 'uncommon',
     effect: { type: 'mirror' },
@@ -550,7 +579,7 @@ export const CARDS = [
   {
     id: 'poison',
     name: 'Poison',
-    icon: '☠️',
+    icon: cardImg('poison'),
     description: 'Enemy takes 3 damage for 3 rounds.',
     rarity: 'rare',
     effect: { type: 'poison', damage: 3, duration: 3 },
@@ -558,7 +587,7 @@ export const CARDS = [
   {
     id: 'steal',
     name: 'Steal',
-    icon: '🤏',
+    icon: cardImg('steal'),
     description: 'Win this round to gain a card.',
     rarity: 'uncommon',
     effect: { type: 'steal' },
@@ -566,7 +595,7 @@ export const CARDS = [
   {
     id: 'deflect',
     name: 'Deflect',
-    icon: '🔄',
+    icon: cardImg('armor'),
     description: 'Take no damage if you lose.',
     rarity: 'uncommon',
     effect: { type: 'deflect' },
@@ -574,7 +603,7 @@ export const CARDS = [
   {
     id: 'bomb',
     name: 'Bomb',
-    icon: '💣',
+    icon: cardImg('bomb'),
     description: 'Deal 10 direct damage.',
     rarity: 'epic',
     effect: { type: 'bomb', damage: 10 },
@@ -589,3 +618,15 @@ export const RARITY_COLORS = Object.freeze({
   epic: '#9c27b0',
   legendary: '#ff9800',
 });
+
+// ─── Shop Items ─────────────────────────────────────────────────────
+export const SHOP_ITEMS = [
+  { id: 'heal_potion', name: 'Heal Potion', icon: cardImg('heal'), cost: 15, description: 'Restore 20 HP.', effect: { type: 'heal', value: 20 } },
+  { id: 'shield_potion', name: 'Shield Potion', icon: cardImg('shield'), cost: 20, description: 'Gain 15 shield.', effect: { type: 'shield', value: 15 } },
+  { id: 'damage_shard', name: 'Damage Shard', icon: abilImg('power_strike'), cost: 30, description: '+2 base damage.', effect: { type: 'stat', stat: 'bonusDamage', value: 2 } },
+  { id: 'defense_shard', name: 'Defense Shard', icon: abilImg('iron_wall'), cost: 25, description: '+2 defense.', effect: { type: 'stat', stat: 'bonusDefense', value: 2 } },
+  { id: 'max_hp_gem', name: 'Max HP Gem', icon: abilImg('regeneration'), cost: 35, description: '+10 max HP.', effect: { type: 'maxhp', value: 10 } },
+  { id: 'random_card', name: 'Random Card', icon: abilImg('collector'), cost: 20, description: 'Add a random card.', effect: { type: 'card' } },
+  { id: 'weapon_reforge', name: 'Weapon Reforge', icon: abilImg('elemental_mastery'), cost: 40, description: 'Upgrade a random weapon.', effect: { type: 'weapon' } },
+  { id: 'full_heal', name: 'Full Heal', icon: abilImg('second_wind'), cost: 50, description: 'Restore to max HP.', effect: { type: 'fullheal' } },
+];

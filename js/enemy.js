@@ -1,4 +1,4 @@
-import { ENEMY_TYPES, GAME_CONFIG, BOSS_ABILITIES, RPS } from './constants.js';
+import { ENEMY_TYPES, SPECIAL_ENEMIES, GAME_CONFIG, BOSS_ABILITIES, RPS } from './constants.js';
 
 export class Enemy {
   constructor(template, floorScaling = 0) {
@@ -236,4 +236,10 @@ export function createEnemyForFloor(floor) {
   const index = (floor - 1) % GAME_CONFIG.MAX_FLOOR;
   const template = ENEMY_TYPES[index];
   return new Enemy(template, cycle * GAME_CONFIG.MAX_FLOOR);
+}
+
+export function createSpecialEnemy(enemyId) {
+  const template = SPECIAL_ENEMIES[enemyId];
+  if (!template) return createEnemyForFloor(1); // fallback
+  return new Enemy(template, 0);
 }

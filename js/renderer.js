@@ -3,6 +3,7 @@ import { ENEMY_SPRITES, WEAPON_SPRITES, getBiomeForFloor } from './sprites.js';
 import { DROP_CONFIG } from './drops.js';
 import { BIOME_SVGS } from './biomes.js';
 import { DetailPopup, attachLongPress } from './detail-popup.js';
+import { NODE_ICONS, getAvailableNodes, NODE_TYPE } from './dungeon-map.js';
 
 export class Renderer {
   constructor(game, audio) {
@@ -28,7 +29,7 @@ export class Renderer {
     this.biomeBg = document.getElementById('biome-bg');
 
     // Screens
-    ['menu', 'battle', 'abilities', 'gameover', 'victory', 'settings'].forEach(id => {
+    ['menu', 'battle', 'abilities', 'shop', 'map', 'camp', 'gameover', 'victory', 'settings', 'tutorial'].forEach(id => {
       this.screens[id] = document.getElementById(`screen-${id}`);
     });
 
@@ -102,7 +103,11 @@ export class Renderer {
     document.getElementById('btn-start').addEventListener('click', () => {
       this.audio.init();
       this.audio.click();
-      this.game.startRun();
+      if (!localStorage.getItem('tutorialSeen')) {
+        this.showTutorial();
+      } else {
+        this.game.startRun();
+      }
     });
 
     document.getElementById('btn-settings').addEventListener('click', () => {
@@ -181,6 +186,59 @@ export class Renderer {
       this.hideSettings();
     });
 
+    // Replay tutorial button in settings
+    document.getElementById('btn-replay-tutorial').addEventListener('click', () => {
+      this.audio.click();
+      localStorage.removeItem('tutorialSeen');
+      this.hideSettings();
+      this.showTutorial();
+    });
+
+    // Tutorial next button
+    document.getElementById('btn-tutorial-next').addEventListener('click', () => {
+      this.audio.click();
+      this.nextTutorialSlide();
+    });
+
+    // Floor badge → run progress
+    document.getElementById('floor-text').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.audio.click();
+      this.showRunProgress();
+    });
+
+    // Run progress close
+    document.getElementById('btn-progress-close').addEventListener('click', () => {
+      this.audio.click();
+      this.hideRunProgress();
+    });
+    const progressOverlay = document.getElementById('run-progress-overlay');
+    if (progressOverlay) {
+      progressOverlay.addEventListener('click', (e) => {
+        if (e.target === progressOverlay) { this.audio.click(); this.hideRunProgress(); }
+      });
+    }
+
+    // Shop continue button
+    document.getElementById('btn-shop-continue').addEventListener('click', () => {
+      this.audio.click();
+      this.game.skipShop();
+    });
+
+    // Camp buttons
+    document.getElementById('btn-camp-rest').addEventListener('click', () => {
+      this.audio.click();
+      this.game.campRest();
+    });
+    document.getElementById('btn-camp-upgrade').addEventListener('click', () => {
+      this.audio.click();
+      this.showCampCardSelect('upgrade');
+    });
+    document.getElementById('btn-camp-remove').addEventListener('click', () => {
+      this.audio.click();
+      this.showCampCardSelect('remove');
+    });
+
     // State change callback
     this.game.onStateChange = (state) => this.onStateChange(state);
   }
@@ -225,6 +283,7 @@ export class Renderer {
     this.hideContinueHint();
     this.hideDropOverlay();
     this.hideBattleLog();
+    this.hideRunProgress();
     this.detailPopup.hide();
 
     switch (state) {
@@ -257,6 +316,21 @@ export class Renderer {
       case STATE.ABILITY_SELECT:
         this.showScreen('battle');
         this.renderAbilitySelect();
+        break;
+
+      case STATE.SHOP:
+        this.showScreen('shop');
+        this.renderShop();
+        break;
+
+      case STATE.MAP:
+        this.showScreen('map');
+        this.renderDungeonMap();
+        break;
+
+      case STATE.CAMP:
+        this.showScreen('camp');
+        this.renderCamp();
         break;
 
       case STATE.GAME_OVER:
@@ -457,8 +531,11 @@ export class Renderer {
   renderBattleIntro() {
     const enemy = this.game.enemy;
 
-    // Set SVG enemy sprite
+    // Set enemy sprite
     this.elements.enemySprite.innerHTML = ENEMY_SPRITES[enemy.id] || '';
+
+    // Set biome background on enemy area
+    this.updateEnemyAreaBg();
     this.elements.enemyName.textContent = enemy.name;
     this.elements.enemyName.className = 'enemy-name' +
       (enemy.isBoss ? ' boss' : enemy.isMiniBoss ? ' mini-boss' : '');
@@ -467,6 +544,7 @@ export class Renderer {
     this.updateEnemyDef();
     this.updateEnemyStatus();
     this.updatePlayerStats();
+    this.updateGold();
     this.updateFloor();
     this.updateWeaponButtons();
     this.renderCards();
@@ -524,6 +602,7 @@ export class Renderer {
     this.elements.vsText.className = 'vs-text';
     this.hideContinueHint();
     this.updatePlayerStats();
+    this.updateGold();
     this.updateEnemyHP();
     this.updateEnemyDef();
     this.updateEnemyStatus();
@@ -681,7 +760,7 @@ export class Renderer {
       card.className = 'ability-card';
       card.style.borderColor = RARITY_COLORS[ability.rarity];
       card.innerHTML = `
-        <div class="ability-card-icon">${ability.icon}</div>
+        <div class="ability-card-icon" style="width:40px;height:40px;overflow:hidden;margin:0 auto">${ability.icon}</div>
         <div class="ability-card-name">${ability.name}</div>
         <div class="ability-card-rarity" style="color: ${RARITY_COLORS[ability.rarity]}">${ability.rarity}</div>
         <div class="ability-card-desc">${ability.description}</div>
@@ -696,28 +775,105 @@ export class Renderer {
     });
   }
 
+  // ─── Shop Screen ──────────────────────────────────────────────
+
+  renderShop() {
+    const keeper = this.game.shopkeeper;
+    const items = this.game.shopItems;
+    const gold = this.game.player.gold;
+
+    // Shopkeeper
+    document.getElementById('shop-keeper-portrait').innerHTML =
+      `<img src="${keeper.portrait}" alt="${keeper.name}">`;
+    document.getElementById('shop-keeper-name').textContent = keeper.name;
+    document.getElementById('shop-keeper-greeting').textContent =
+      keeper.greetings[Math.floor(Math.random() * keeper.greetings.length)];
+
+    // Gold
+    document.getElementById('shop-gold-text').textContent = gold;
+
+    // Items
+    const container = document.getElementById('shop-items');
+    container.innerHTML = '';
+    items.forEach((item, idx) => {
+      const el = document.createElement('div');
+      const affordable = gold >= item.cost;
+      el.className = 'shop-item' + (affordable ? '' : ' too-expensive');
+      el.innerHTML = `
+        <div class="shop-item-icon">${item.icon}</div>
+        <div class="shop-item-info">
+          <div class="shop-item-name">${item.name}</div>
+          <div class="shop-item-desc">${item.description}</div>
+        </div>
+        <div class="shop-item-cost">🪙 ${item.cost}</div>
+      `;
+      if (affordable) {
+        el.addEventListener('click', () => {
+          this.audio.click();
+          const result = this.game.purchaseShopItem(idx);
+          if (result) {
+            el.classList.add('purchased');
+            el.classList.remove('too-expensive');
+            // Update gold display
+            document.getElementById('shop-gold-text').textContent = this.game.player.gold;
+            // Update affordability of remaining items
+            this.updateShopAffordability();
+          }
+        });
+      }
+      container.appendChild(el);
+    });
+  }
+
+  updateShopAffordability() {
+    const gold = this.game.player.gold;
+    const items = document.querySelectorAll('.shop-item:not(.purchased)');
+    items.forEach(el => {
+      const costText = el.querySelector('.shop-item-cost')?.textContent;
+      const cost = parseInt(costText?.replace(/[^0-9]/g, '') || '0');
+      if (gold < cost) {
+        el.classList.add('too-expensive');
+      } else {
+        el.classList.remove('too-expensive');
+      }
+    });
+  }
+
+  // ─── Gold Display ─────────────────────────────────────────────
+
+  updateGold() {
+    const el = document.getElementById('gold-text');
+    if (el) el.innerHTML = '🪙 ' + this.game.player.gold;
+  }
+
   renderGameOver() {
     const stats = this.game.player.getStats();
+    const enemy = this.game.enemy;
+    const carryover = Math.floor(this.game.player.gold * GAME_CONFIG.GOLD_CARRYOVER);
+    const enemySprite = enemy ? (ENEMY_SPRITES[enemy.id] || '') : '';
     this.elements.gameoverFloor.textContent = `Floor ${stats.floor}`;
     this.elements.gameoverStats.innerHTML = `
+      ${enemy ? `<div style="text-align:center;margin-bottom:0.4rem"><div style="width:48px;height:48px;margin:0 auto;overflow:hidden;border-radius:8px">${enemySprite}</div><div style="font-size:0.75rem;color:var(--text-dim)">Slain by ${enemy.name}</div></div>` : ''}
       <div class="stat-row"><span>Enemies Defeated</span><span>${stats.enemiesDefeated}</span></div>
-      <div class="stat-row"><span>Rounds Played</span><span>${stats.roundsPlayed}</span></div>
-      <div class="stat-row"><span>Rounds Won</span><span>${stats.roundsWon}</span></div>
-      <div class="stat-row"><span>Total Damage Dealt</span><span>${stats.totalDamageDealt}</span></div>
-      <div class="stat-row"><span>Longest Win Streak</span><span>${stats.longestWinStreak}</span></div>
-      <div class="stat-row"><span>Abilities Collected</span><span>${stats.abilitiesCollected}</span></div>
+      <div class="stat-row"><span>Rounds Won</span><span>${stats.roundsWon} / ${stats.roundsPlayed}</span></div>
+      <div class="stat-row"><span>Damage Dealt</span><span style="color:var(--green)">${stats.totalDamageDealt}</span></div>
+      <div class="stat-row"><span>Longest Streak</span><span>${stats.longestWinStreak}</span></div>
+      <div class="stat-row"><span>Gold Earned</span><span style="color:var(--gold)">🪙 ${stats.goldEarned}</span></div>
+      <div class="stat-row"><span>Gold Saved (50%)</span><span style="color:var(--gold)">🪙 ${carryover}</span></div>
     `;
   }
 
   renderVictory() {
     const stats = this.game.player.getStats();
+    const winRate = stats.roundsPlayed > 0 ? Math.round((stats.roundsWon / stats.roundsPlayed) * 100) : 0;
     this.elements.victoryStats.innerHTML = `
+      <div style="text-align:center;margin-bottom:0.4rem"><div style="width:48px;height:48px;margin:0 auto;overflow:hidden;border-radius:8px">${ENEMY_SPRITES['chaos_dragon'] || ''}</div><div style="font-size:0.75rem;color:var(--gold)">Chaos Dragon Defeated!</div></div>
       <div class="stat-row"><span>Enemies Defeated</span><span>${stats.enemiesDefeated}</span></div>
-      <div class="stat-row"><span>Rounds Played</span><span>${stats.roundsPlayed}</span></div>
-      <div class="stat-row"><span>Rounds Won</span><span>${stats.roundsWon}</span></div>
-      <div class="stat-row"><span>Total Damage Dealt</span><span>${stats.totalDamageDealt}</span></div>
-      <div class="stat-row"><span>Damage Taken</span><span>${stats.totalDamageTaken}</span></div>
-      <div class="stat-row"><span>Longest Win Streak</span><span>${stats.longestWinStreak}</span></div>
+      <div class="stat-row"><span>Win Rate</span><span>${stats.roundsWon}/${stats.roundsPlayed} (${winRate}%)</span></div>
+      <div class="stat-row"><span>Damage Dealt</span><span style="color:var(--green)">${stats.totalDamageDealt}</span></div>
+      <div class="stat-row"><span>Damage Taken</span><span style="color:var(--red)">${stats.totalDamageTaken}</span></div>
+      <div class="stat-row"><span>Longest Streak</span><span>${stats.longestWinStreak}</span></div>
+      <div class="stat-row"><span>Gold Earned</span><span style="color:var(--gold)">🪙 ${stats.goldEarned}</span></div>
     `;
   }
 
@@ -811,6 +967,22 @@ export class Renderer {
     }
   }
 
+  updateEnemyAreaBg() {
+    const enemy = this.game.enemy;
+    if (!enemy) return;
+    const enemyArea = document.querySelector('.enemy-area');
+    if (!enemyArea) return;
+    let bg = enemyArea.querySelector('.enemy-area-bg');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.className = 'enemy-area-bg';
+      enemyArea.insertBefore(bg, enemyArea.firstChild);
+    }
+    // Use per-enemy room background, fallback to biome
+    const roomUrl = `assets/room_${enemy.id}.png`;
+    bg.style.backgroundImage = `url('${roomUrl}')`;
+  }
+
   updateFloor() {
     const p = this.game.player;
     this.elements.floorText.textContent = `Floor ${p.floor}`;
@@ -881,7 +1053,7 @@ export class Renderer {
       el.className = 'card-item';
       el.style.borderColor = RARITY_COLORS[card.rarity];
       el.innerHTML = `
-        <span class="card-icon">${card.icon}</span>
+        <span class="card-icon" style="display:inline-block;width:24px;height:24px;overflow:hidden;flex-shrink:0">${card.icon}</span>
         <span class="card-name">${card.name}</span>
       `;
       el.title = card.description;
@@ -913,14 +1085,24 @@ export class Renderer {
     container.innerHTML = '';
     const p = this.game.player;
 
-    if (p.abilities.length === 0) return;
-
+    // Render ability badges
     p.abilities.forEach(ability => {
       const el = document.createElement('span');
       el.className = 'ability-badge';
-      el.textContent = ability.icon;
+      el.style.cssText = 'display:inline-block;width:24px;height:24px;overflow:hidden;flex-shrink:0';
+      el.innerHTML = ability.icon;
       el.title = `${ability.name}: ${ability.description}`;
       attachLongPress(el, () => this.detailPopup.buildAbilityDetail(ability, this.game.player));
+      container.appendChild(el);
+    });
+
+    // Render shop buff badges (gold border to distinguish from abilities)
+    p.shopBuffs.forEach(buff => {
+      const el = document.createElement('span');
+      el.className = 'ability-badge shop-buff';
+      el.style.cssText = 'display:inline-block;width:24px;height:24px;overflow:hidden;flex-shrink:0;border:1px solid var(--gold);border-radius:4px';
+      el.innerHTML = buff.icon;
+      el.title = buff.name;
       container.appendChild(el);
     });
   }
@@ -946,6 +1128,149 @@ export class Renderer {
       btn.disabled = !enabled;
       btn.classList.toggle('disabled', !enabled);
     });
+  }
+
+  // ─── Dungeon Map Rendering ─────────────────────────────────────
+
+  renderDungeonMap() {
+    const map = this.game.dungeonMap;
+    if (!map) return;
+    const container = document.getElementById('dungeon-map');
+    container.innerHTML = '';
+
+    const available = getAvailableNodes(map, this.game.currentNodeId);
+    const availableIds = available.map(n => n.id);
+
+    // Create SVG for edges
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('map-edges');
+    svg.setAttribute('viewBox', '0 0 340 420');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    container.appendChild(svg);
+
+    // Act label
+    const actNames = ['Dark Forest', 'Crystal Caves', 'Shadow Ruins', 'Dragon\'s Peak'];
+    const actLabel = document.createElement('div');
+    actLabel.className = 'map-act-label';
+    actLabel.textContent = `Act ${map.actNumber}: ${actNames[map.actNumber - 1] || 'Unknown'}`;
+    container.appendChild(actLabel);
+
+    // Render floors top to bottom (boss at top, start at bottom)
+    for (let f = 4; f >= 0; f--) {
+      const row = document.createElement('div');
+      row.className = 'map-floor-row';
+
+      const nodes = map.floors[f];
+      const spacing = 340 / (nodes.length + 1);
+
+      nodes.forEach((node, i) => {
+        const el = document.createElement('div');
+        const x = spacing * (i + 1);
+
+        let classes = 'map-node';
+        if (node.visited) classes += ' visited';
+        if (node.current) classes += ' current';
+        if (node.type === NODE_TYPE.BOSS) classes += ' boss';
+        if (availableIds.includes(node.id)) classes += ' available';
+        else if (!node.visited && !node.current) classes += ' locked';
+
+        el.className = classes;
+        el.innerHTML = NODE_ICONS[node.type] || '?';
+        el.dataset.nodeId = node.id;
+
+        // Store position for edge drawing
+        node._x = x;
+        node._y = (4 - f) * 85 + 30; // Boss at top (y=30), start at bottom (y=370)
+
+        // Node type labels
+        const typeLabels = { monster: 'Monster Battle', camp: 'Rest Stop', shop: 'Shop', unknown: 'Unknown', gold_goblin: 'Rare Encounter', boss: 'BOSS', start: 'Entrance' };
+        el.title = typeLabels[node.type] || node.type;
+
+        if (availableIds.includes(node.id)) {
+          el.addEventListener('click', () => {
+            this.audio.click();
+            this.game.selectMapNode(node.id);
+          });
+        }
+
+        row.appendChild(el);
+      });
+
+      container.appendChild(row);
+    }
+
+    // Draw edges
+    map.allNodes.forEach(node => {
+      node.connections.forEach(targetId => {
+        const target = map.allNodes.find(n => n.id === targetId);
+        if (!target || !node._x || !target._x) return;
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', node._x);
+        line.setAttribute('y1', node._y);
+        line.setAttribute('x2', target._x);
+        line.setAttribute('y2', target._y);
+        if (node.visited || node.current) line.classList.add('active');
+        svg.appendChild(line);
+      });
+    });
+  }
+
+  // ─── Camp Rendering ───────────────────────────────────────────
+
+  renderCamp() {
+    // Reset card select
+    const cardSelect = document.getElementById('camp-card-select');
+    if (cardSelect) {
+      cardSelect.classList.add('hidden');
+      cardSelect.innerHTML = '';
+    }
+    // Update heal amount and show HP
+    const p = this.game.player;
+    const healAmount = Math.floor(p.maxHp * GAME_CONFIG.CAMP_HEAL_PERCENT);
+    const hpPct = Math.round((p.hp / p.maxHp) * 100);
+    document.getElementById('btn-camp-rest').querySelector('.camp-btn-desc').textContent = `Heal ${healAmount} HP`;
+
+    // Show HP info in camp title area
+    const title = document.querySelector('.camp-title');
+    if (title) title.innerHTML = `🏕️ Rest Stop`;
+    const desc = document.querySelector('.camp-desc');
+    if (desc) desc.innerHTML = `HP: ${p.hp}/${p.maxHp} <span style="color:var(--text-dim)">(${hpPct}%)</span> &nbsp; 🪙 ${p.gold}`;
+
+    // Disable upgrade/remove if no cards
+    const upgradeBtn = document.getElementById('btn-camp-upgrade');
+    const removeBtn = document.getElementById('btn-camp-remove');
+    if (upgradeBtn) upgradeBtn.style.opacity = p.cards.length > 0 ? '1' : '0.4';
+    if (removeBtn) removeBtn.style.opacity = p.cards.length > 0 ? '1' : '0.4';
+  }
+
+  showCampCardSelect(action) {
+    const cardSelect = document.getElementById('camp-card-select');
+    if (!cardSelect) return;
+    const cards = this.game.player.cards;
+
+    if (cards.length === 0) {
+      cardSelect.innerHTML = '<div style="color:var(--text-dim);font-size:0.8rem">No cards in hand.</div>';
+      cardSelect.classList.remove('hidden');
+      return;
+    }
+
+    cardSelect.innerHTML = '';
+    cards.forEach((card, idx) => {
+      const el = document.createElement('div');
+      el.className = 'camp-card-option';
+      el.innerHTML = `<span style="display:inline-block;width:20px;height:20px;overflow:hidden">${card.icon}</span> ${card.name}`;
+      el.addEventListener('click', () => {
+        this.audio.click();
+        if (action === 'upgrade') {
+          this.game.campUpgradeCard(idx);
+        } else {
+          this.game.campRemoveCard(idx);
+        }
+      });
+      cardSelect.appendChild(el);
+    });
+    cardSelect.classList.remove('hidden');
   }
 
   // ─── Auto-Continue ─────────────────────────────────────────────
@@ -1049,6 +1374,123 @@ export class Renderer {
     if (overlay) overlay.classList.add('hidden');
   }
 
+  // ─── Tutorial ─────────────────────────────────────────────────
+
+  showTutorial() {
+    this.tutorialStep = 0;
+    const imgIcon = (src) => `<div style="width:48px;height:48px;overflow:hidden;border-radius:8px;display:inline-block"><img src="${src}" style="width:100%;height:100%;object-fit:cover"></div>`;
+    const slides = [
+      { title: 'Choose Your Throw',
+        icons: `${imgIcon('assets/weapon_rock.png')} ${imgIcon('assets/weapon_paper.png')} ${imgIcon('assets/weapon_scissors.png')}`,
+        desc: 'Rock beats Scissors, Scissors beats Paper, Paper beats Rock.',
+        sub: 'Tap a button to make your choice each round.' },
+      { title: 'Win to Deal Damage',
+        icons: `${imgIcon('assets/slime.png')} ⚔️ ${imgIcon('assets/player_hero.png')}`,
+        desc: 'Win a round to damage the enemy. Lose and they hit you.',
+        sub: 'Ties deal no damage. Watch the HP bars!' },
+      { title: 'Cards & Abilities',
+        icons: `${imgIcon('assets/card_fireball.png')} ${imgIcon('assets/ability_power_strike.png')} ${imgIcon('assets/card_shield.png')}`,
+        desc: 'Defeat enemies to earn cards and abilities.',
+        sub: 'Cards are one-time plays. Abilities are permanent. Long-press for details!' },
+      { title: 'Explore the Dungeon',
+        icons: '⚔️ 🏕️ 🪙 ❓ 💀',
+        desc: 'Choose your path through branching dungeon floors.',
+        sub: 'Fight monsters, rest at camps, shop for upgrades, or find rare encounters!' },
+    ];
+    this.tutorialSlides = slides;
+    this.renderTutorialSlide();
+
+    const screen = document.getElementById('screen-tutorial');
+    screen.classList.remove('hidden');
+    screen.classList.add('active');
+  }
+
+  renderTutorialSlide() {
+    const slide = this.tutorialSlides[this.tutorialStep];
+    const total = this.tutorialSlides.length;
+    const container = document.getElementById('tutorial-slide');
+    container.innerHTML = `
+      <div class="tutorial-title">${slide.title}</div>
+      <div class="tutorial-icons">${slide.icons}</div>
+      <div class="tutorial-desc">${slide.desc}</div>
+      <div class="tutorial-subdesc">${slide.sub}</div>
+    `;
+    // Dots
+    const dots = document.getElementById('tutorial-dots');
+    dots.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'tutorial-dot' + (i === this.tutorialStep ? ' active' : '');
+      dots.appendChild(dot);
+    }
+    // Button text
+    const btn = document.getElementById('btn-tutorial-next');
+    if (this.tutorialStep === total - 1) {
+      btn.innerHTML = '<span class="btn-icon">⚔️</span> Start!';
+    } else {
+      btn.innerHTML = '<span class="btn-icon">→</span> Next';
+    }
+  }
+
+  nextTutorialSlide() {
+    this.tutorialStep++;
+    if (this.tutorialStep >= this.tutorialSlides.length) {
+      this.hideTutorial();
+      localStorage.setItem('tutorialSeen', '1');
+      this.game.startRun();
+    } else {
+      this.renderTutorialSlide();
+    }
+  }
+
+  hideTutorial() {
+    const screen = document.getElementById('screen-tutorial');
+    if (screen) {
+      screen.classList.remove('active');
+      screen.classList.add('hidden');
+    }
+  }
+
+  // ─── Run Progress ────────────────────────────────────────────
+
+  showRunProgress() {
+    const overlay = document.getElementById('run-progress-overlay');
+    const body = document.getElementById('run-progress-body');
+    if (!overlay || !body) return;
+
+    const p = this.game.player;
+    const maxFloor = 20;
+    const floorPct = Math.min((p.floor / maxFloor) * 100, 100);
+    const winRate = p.roundsPlayed > 0 ? Math.round((p.roundsWon / p.roundsPlayed) * 100) : 0;
+
+    body.innerHTML = `
+      <div class="progress-floor">
+        <div class="progress-floor-label">Floor ${p.floor} / ${maxFloor}</div>
+        <div class="progress-bar-track"><div class="progress-bar-fill" style="width:${floorPct}%"></div></div>
+      </div>
+      <div class="progress-divider"></div>
+      <div class="progress-stat"><span class="progress-label">Enemies Defeated</span><span class="progress-value">${p.enemiesDefeated}</span></div>
+      <div class="progress-stat"><span class="progress-label">Rounds Won</span><span class="progress-value">${p.roundsWon} / ${p.roundsPlayed} (${winRate}%)</span></div>
+      <div class="progress-stat"><span class="progress-label">Damage Dealt</span><span class="progress-value" style="color:var(--green)">${p.totalDamageDealt}</span></div>
+      <div class="progress-stat"><span class="progress-label">Damage Taken</span><span class="progress-value" style="color:var(--red)">${p.totalDamageTaken}</span></div>
+      <div class="progress-divider"></div>
+      <div class="progress-stat"><span class="progress-label">HP</span><span class="progress-value">${p.hp} / ${p.maxHp}</span></div>
+      <div class="progress-stat"><span class="progress-label">Defense</span><span class="progress-value">${p.totalDefense}</span></div>
+      <div class="progress-stat"><span class="progress-label">Attack</span><span class="progress-value">${p.totalDamage}</span></div>
+      <div class="progress-divider"></div>
+      <div class="progress-stat"><span class="progress-label">Abilities</span><span class="progress-value">${p.abilities.length}</span></div>
+      <div class="progress-stat"><span class="progress-label">Cards in Hand</span><span class="progress-value">${p.cards.length}</span></div>
+      <div class="progress-stat"><span class="progress-label">Best Streak</span><span class="progress-value">${p.totalWinStreak}</span></div>
+    `;
+
+    overlay.classList.remove('hidden');
+  }
+
+  hideRunProgress() {
+    const overlay = document.getElementById('run-progress-overlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
   // ─── Floating Damage Numbers ───────────────────────────────────
 
   showDamageFloat(text, cssClass) {
@@ -1084,7 +1526,8 @@ export class Renderer {
     const label = rarityInfo ? rarityInfo.label : drop.rarity;
 
     if (this.elements.dropIcon) {
-      this.elements.dropIcon.textContent = drop.icon;
+      this.elements.dropIcon.innerHTML = drop.icon;
+      this.elements.dropIcon.style.cssText = 'width:48px;height:48px;overflow:hidden;margin:0.2rem auto';
     }
     if (this.elements.dropName) {
       this.elements.dropName.textContent = drop.name;

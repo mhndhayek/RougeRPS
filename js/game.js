@@ -3,11 +3,13 @@ import {
 } from './constants.js';
 import { resolveRPS, getEnemyChoice, rollVariant, calculatePlayerDamage, calculateEnemyDamage } from './combat.js';
 import { Player } from './player.js';
-import { createEnemyForFloor } from './enemy.js';
+import { createEnemyForFloor, createSpecialEnemy } from './enemy.js';
 import { getAbilityChoices, buildPlayerModifiers, buildEnemyModifiers, applyPostRoundEffects } from './abilities.js';
 import { applyCard, dealStartingCards } from './cards.js';
 import { applyWeaponEffect } from './weapons.js';
 import { rollDrop, applyDrop } from './drops.js';
+import { generateShopItems, applyShopPurchase, getShopkeeper } from './shop.js';
+import { generateActMap, getNodeById, getAvailableNodes, NODE_TYPE } from './dungeon-map.js';
 
 export class Game {
   constructor() {
@@ -24,6 +26,13 @@ export class Game {
     this.pendingDrop = null;
     this.waitingForContinue = false;
     this.battleHistory = [];
+    this.shopItems = [];
+    this.shopkeeper = null;
+    this.nextShopFloor = 0;
+    // Dungeon map
+    this.dungeonMap = null;
+    this.currentNodeId = null;
+    this.currentAct = 1;
     this.onStateChange = null;
   }
 
@@ -38,11 +47,16 @@ export class Game {
     this.player.reset();
     this.eventLog = [];
     this.pendingDrop = null;
-    this.startBattle();
+    this.currentAct = 1;
+    this.currentNodeId = null;
+    this.dungeonMap = generateActMap(1);
+    // Auto-select start node (floor 0) and begin first battle
+    const startNode = this.dungeonMap.floors[0][0];
+    this.selectMapNode(startNode.id);
   }
 
-  startBattle() {
-    this.enemy = createEnemyForFloor(this.player.floor);
+  startBattle(enemyOverride) {
+    this.enemy = enemyOverride || createEnemyForFloor(this.player.floor);
     this.roundResult = null;
     this.activeCard = null;
     this.activeCardModifiers = {};
@@ -328,6 +342,9 @@ export class Game {
 
   resolvePostRound() {
     if (!this.player.alive) {
+      // Save 50% gold for next run
+      const carryover = Math.floor(this.player.gold * GAME_CONFIG.GOLD_CARRYOVER);
+      localStorage.setItem('carryoverGold', String(carryover));
       this.setState(STATE.GAME_OVER);
       return;
     }
@@ -343,17 +360,36 @@ export class Game {
   onEnemyDefeated() {
     this.player.enemiesDefeated++;
 
+    // Gold reward for clearing node
+    const { GOLD_PER_WIN_MIN, GOLD_PER_WIN_MAX } = GAME_CONFIG;
+    let floorGold = GOLD_PER_WIN_MIN + Math.floor(Math.random() * (GOLD_PER_WIN_MAX - GOLD_PER_WIN_MIN + 1));
+    floorGold = Math.round(floorGold * (1 + (this.player.floor - 1) * 0.1));
+
+    // Gold Goblin bonus
+    const currentNode = this.currentNodeId ? getNodeById(this.dungeonMap, this.currentNodeId) : null;
+    if (currentNode && currentNode.type === NODE_TYPE.GOLD_GOBLIN) {
+      floorGold += GAME_CONFIG.GOLD_GOBLIN_REWARD;
+      this.eventLog.push(`Gold Goblin defeated! +${GAME_CONFIG.GOLD_GOBLIN_REWARD} 🪙`);
+    }
+
+    // Boss bonus
+    if (this.enemy && this.enemy.isBoss) {
+      floorGold += GAME_CONFIG.BOSS_KILL_BONUS;
+    }
+    this.player.addGold(floorGold);
+    this.eventLog.push(`+${floorGold} 🪙`);
+
+    // Ability select check
     if (this.player.enemiesDefeated % GAME_CONFIG.ABILITY_SELECT_INTERVAL === 0) {
       const ownedIds = this.player.abilities.map(a => a.id);
       this.abilityChoices = getAbilityChoices(ownedIds);
-
       if (this.abilityChoices.length > 0) {
         this.setState(STATE.ABILITY_SELECT);
         return;
       }
     }
 
-    this.advanceFloor();
+    this.onNodeCleared();
   }
 
   selectAbility(index) {
@@ -363,17 +399,137 @@ export class Game {
     const ability = this.abilityChoices[index];
     this.player.addAbility(ability);
     this.abilityChoices = [];
-    this.advanceFloor();
+    this.onNodeCleared();
   }
 
-  advanceFloor() {
-    this.player.floor++;
+  // ─── Dungeon Map Navigation ───────────────────────────────────
 
+  onNodeCleared() {
+    const currentNode = getNodeById(this.dungeonMap, this.currentNodeId);
+    if (currentNode) currentNode.visited = true;
+
+    // Boss defeated? Next act or victory
+    if (currentNode && currentNode.type === NODE_TYPE.BOSS) {
+      this.currentAct++;
+      if (this.currentAct > 4) {
+        localStorage.removeItem('carryoverGold');
+        this.setState(STATE.VICTORY);
+        return;
+      }
+      // Generate next act map
+      this.dungeonMap = generateActMap(this.currentAct);
+      this.currentNodeId = null;
+    }
+
+    this.showMap();
+  }
+
+  showMap() {
+    this.setState(STATE.MAP);
+  }
+
+  selectMapNode(nodeId) {
+    const node = getNodeById(this.dungeonMap, nodeId);
+    if (!node) return;
+
+    // Mark as current
+    this.dungeonMap.allNodes.forEach(n => n.current = false);
+    node.current = true;
+    this.currentNodeId = nodeId;
+
+    // Reveal unknown nodes
+    if (node.type === NODE_TYPE.UNKNOWN) {
+      node.reveal();
+    }
+
+    // Advance floor
+    this.player.floor = (this.currentAct - 1) * 5 + node.floor + 1;
+
+    // Handle node type
+    switch (node.type) {
+      case NODE_TYPE.START:
+      case NODE_TYPE.MONSTER:
+        this.startBattle();
+        break;
+      case NODE_TYPE.BOSS:
+        this.startBattle();
+        break;
+      case NODE_TYPE.GOLD_GOBLIN:
+        this.startBattle(createSpecialEnemy('gold_goblin'));
+        break;
+      case NODE_TYPE.SHOP:
+        this.openShop();
+        break;
+      case NODE_TYPE.CAMP:
+        this.setState(STATE.CAMP);
+        break;
+      default:
+        this.startBattle();
+    }
+  }
+
+  // ─── Shop ─────────────────────────────────────────────────────
+
+  openShop() {
+    this.shopItems = generateShopItems(this.player, 5);
+    this.shopkeeper = getShopkeeper();
+    this.setState(STATE.SHOP);
+  }
+
+  purchaseShopItem(index) {
+    if (this.state !== STATE.SHOP) return null;
+    const item = this.shopItems[index];
+    if (!item || this.player.gold < item.cost) return null;
+
+    this.player.spendGold(item.cost);
+    const events = applyShopPurchase(item, this.player);
+    this.shopItems.splice(index, 1);
+    return { item, events };
+  }
+
+  skipShop() {
+    if (this.state !== STATE.SHOP) return;
+    this.onNodeCleared();
+  }
+
+  // ─── Camp ─────────────────────────────────────────────────────
+
+  campRest() {
+    if (this.state !== STATE.CAMP) return;
+    const healAmount = Math.floor(this.player.maxHp * GAME_CONFIG.CAMP_HEAL_PERCENT);
+    this.player.heal(healAmount);
+    this.onNodeCleared();
+  }
+
+  campUpgradeCard(cardIndex) {
+    if (this.state !== STATE.CAMP) return;
+    const card = this.player.cards[cardIndex];
+    if (!card || card.upgraded) return;
+    // Upgrade: +50% effect values
+    card.upgraded = true;
+    card.name = card.name + '+';
+    if (card.effect.value) card.effect.value = Math.ceil(card.effect.value * 1.5);
+    if (card.effect.damage) card.effect.damage = Math.ceil(card.effect.damage * 1.5);
+    if (card.effect.multiplier) card.effect.multiplier = Math.round(card.effect.multiplier * 1.5 * 10) / 10;
+    this.onNodeCleared();
+  }
+
+  campRemoveCard(cardIndex) {
+    if (this.state !== STATE.CAMP) return;
+    this.player.removeCard(cardIndex);
+    this.onNodeCleared();
+  }
+
+  // ─── Legacy ───────────────────────────────────────────────────
+
+  advanceFloor() {
+    // Legacy: used by endless mode
+    this.player.floor++;
     if (this.player.floor > GAME_CONFIG.MAX_FLOOR) {
+      localStorage.removeItem('carryoverGold');
       this.setState(STATE.VICTORY);
       return;
     }
-
     this.startBattle();
   }
 

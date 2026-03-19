@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Rogue RPS</title>
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="icon" href="icons/icon-512.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-512.png">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -43,6 +43,7 @@
         <span id="floor-text" class="floor-badge">Floor 1</span>
         <span id="biome-text" class="biome-label">Dark Forest</span>
       </div>
+      <span id="gold-text" class="gold-badge">🪙 0</span>
       <div class="header-buttons">
         <button class="icon-btn" id="btn-battle-log" title="Battle Log">📜</button>
         <button class="icon-btn" id="btn-battle-settings">⚙️</button>
@@ -151,6 +152,50 @@
     </div>
   </div>
 
+  <!-- ══════ DUNGEON MAP ══════ -->
+  <div id="screen-map" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content map-content">
+      <div class="map-title">Choose Your Path</div>
+      <div id="dungeon-map" class="dungeon-map"></div>
+    </div>
+  </div>
+
+  <!-- ══════ CAMP ══════ -->
+  <div id="screen-camp" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content camp-content">
+      <div class="camp-title">🏕️ Rest Stop</div>
+      <div class="camp-desc">Choose an action:</div>
+      <div id="camp-choices" class="camp-choices">
+        <button class="camp-btn" id="btn-camp-rest"><span class="camp-btn-icon">❤️</span><span class="camp-btn-label">Rest</span><span class="camp-btn-desc">Heal 30% max HP</span></button>
+        <button class="camp-btn" id="btn-camp-upgrade"><span class="camp-btn-icon">⬆️</span><span class="camp-btn-label">Upgrade</span><span class="camp-btn-desc">Upgrade a card (+50%)</span></button>
+        <button class="camp-btn" id="btn-camp-remove"><span class="camp-btn-icon">🗑️</span><span class="camp-btn-label">Remove</span><span class="camp-btn-desc">Remove a card</span></button>
+      </div>
+      <div id="camp-card-select" class="camp-card-select hidden"></div>
+    </div>
+  </div>
+
+  <!-- ══════ SHOP ══════ -->
+  <div id="screen-shop" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content shop-content">
+      <div class="shop-header">
+        <div id="shop-keeper-portrait" class="shop-keeper"></div>
+        <div class="shop-keeper-info">
+          <div id="shop-keeper-name" class="shop-keeper-name">Shopkeeper</div>
+          <div id="shop-keeper-greeting" class="shop-keeper-greeting">Welcome!</div>
+        </div>
+      </div>
+      <div class="shop-gold">
+        <span class="shop-gold-icon">🪙</span>
+        <span id="shop-gold-text">0</span>
+      </div>
+      <div id="shop-items" class="shop-items"></div>
+      <button id="btn-shop-continue" class="btn btn-ghost"><span class="btn-icon">→</span> Continue</button>
+    </div>
+  </div>
+
   <!-- ══════ GAME OVER ══════ -->
   <div id="screen-gameover" class="screen hidden">
     <div class="overlay-dim"></div>
@@ -205,9 +250,36 @@
           <span class="setting-label">🖥️ Fullscreen</span>
           <label class="toggle"><input type="checkbox" id="setting-fullscreen"><span class="toggle-slider"></span></label>
         </div>
+        <div class="setting-row">
+          <span class="setting-label">📖 Tutorial</span>
+          <button id="btn-replay-tutorial" class="btn btn-ghost" style="padding:.2rem .6rem;font-size:.75rem">Replay</button>
+        </div>
         <div class="settings-keys"><b>F</b> Fullscreen &nbsp; <b>1/R</b> Rock &nbsp; <b>2/P</b> Paper &nbsp; <b>3/S</b> Scissors &nbsp; <b>L</b> Log</div>
       </div>
       <button id="btn-settings-back" class="btn btn-ghost"><span class="btn-icon">←</span> Back</button>
+    </div>
+  </div>
+
+  <!-- ══════ TUTORIAL ══════ -->
+  <div id="screen-tutorial" class="screen hidden">
+    <div class="overlay-dim"></div>
+    <div class="overlay-content tutorial-content">
+      <div id="tutorial-slide" class="tutorial-slide"></div>
+      <div class="tutorial-nav">
+        <span id="tutorial-dots" class="tutorial-dots"></span>
+        <button id="btn-tutorial-next" class="btn btn-primary"><span class="btn-icon">→</span> Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ RUN PROGRESS ══════ -->
+  <div id="run-progress-overlay" class="battle-log-overlay hidden">
+    <div class="battle-log-card">
+      <div class="battle-log-header">
+        <span class="battle-log-title">Run Progress</span>
+        <button class="battle-log-close" id="btn-progress-close">✕</button>
+      </div>
+      <div id="run-progress-body" class="battle-log-body"></div>
     </div>
   </div>
 </div>

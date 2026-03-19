@@ -28,6 +28,11 @@ export class Player {
     this.bonusDamage = 0;
     this.bonusDefense = 0;
     this.goldChanceBonus = 0;
+    // Gold economy
+    this.gold = parseInt(localStorage.getItem('carryoverGold') || '0');
+    this.goldEarned = 0;
+    // Track purchased shop buffs for display
+    this.shopBuffs = [];
     // Weapon variants per RPS type
     this.weapons = {
       rock: WEAPON_ELEMENTS.normal,
@@ -115,6 +120,19 @@ export class Player {
     this.winStreak = 0;
   }
 
+  addGold(amount) {
+    this.gold += amount;
+    this.goldEarned += amount;
+  }
+
+  spendGold(amount) {
+    if (this.gold >= amount) {
+      this.gold -= amount;
+      return true;
+    }
+    return false;
+  }
+
   recordRound() {
     this.roundsPlayed++;
   }
@@ -129,6 +147,7 @@ export class Player {
       roundsWon: this.roundsWon,
       longestWinStreak: this.totalWinStreak,
       abilitiesCollected: this.abilities.length,
+      goldEarned: this.goldEarned,
     };
   }
 }
