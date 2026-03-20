@@ -231,10 +231,12 @@ export class Renderer {
       this.game.campRest();
     });
     document.getElementById('btn-camp-upgrade').addEventListener('click', () => {
+      if (!this.game.player.cards.length) return;
       this.audio.click();
       this.showCampCardSelect('upgrade');
     });
     document.getElementById('btn-camp-remove').addEventListener('click', () => {
+      if (!this.game.player.cards.length) return;
       this.audio.click();
       this.showCampCardSelect('remove');
     });
@@ -1240,8 +1242,9 @@ export class Renderer {
     // Disable upgrade/remove if no cards
     const upgradeBtn = document.getElementById('btn-camp-upgrade');
     const removeBtn = document.getElementById('btn-camp-remove');
-    if (upgradeBtn) upgradeBtn.style.opacity = p.cards.length > 0 ? '1' : '0.4';
-    if (removeBtn) removeBtn.style.opacity = p.cards.length > 0 ? '1' : '0.4';
+    const hasCards = p.cards.length > 0;
+    if (upgradeBtn) { upgradeBtn.style.opacity = hasCards ? '1' : '0.4'; upgradeBtn.style.pointerEvents = hasCards ? 'auto' : 'none'; }
+    if (removeBtn) { removeBtn.style.opacity = hasCards ? '1' : '0.4'; removeBtn.style.pointerEvents = hasCards ? 'auto' : 'none'; }
   }
 
   showCampCardSelect(action) {
@@ -1340,7 +1343,7 @@ export class Renderer {
         } else if (entry.bossDodged) {
           damageText = 'DODGED';
         } else if (entry.outcome === 'win' || (entry.outcome === 'tie' && entry.playerDamage > 0)) {
-          damageText = `-${entry.playerDamage}`;
+          damageText = `${entry.playerDamage}`;
           damageClass = 'dealt';
         } else if (entry.outcome === 'lose') {
           const totalTaken = entry.enemyDamage.hpDamage + entry.enemyDamage.shieldDamage;

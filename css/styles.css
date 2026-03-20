@@ -34,11 +34,11 @@
 .hidden{display:none!important}
 .icon-img{width:100%;height:100%;object-fit:contain;border-radius:4px;display:block}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{width:100%;height:100%;overflow:hidden;background:var(--bg-deep);color:var(--text);font-family:var(--font);-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;overflow-y:auto;background:var(--bg-deep);color:var(--text);font-family:var(--font);-webkit-tap-highlight-color:transparent}
 body{display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at 50% 30%,#1a1a4e 0%,var(--bg-deep) 70%)}
 
 /* ─── Container ─────────────────────────────────────────────────── */
-#game-container{position:relative;width:100%;max-width:480px;height:100vh;max-height:880px;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none}
+#game-container{position:relative;width:100%;max-width:480px;height:100vh;max-height:880px;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;user-select:none;-webkit-user-select:none}
 
 /* Screen system — fade+scale transitions */
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;transform:scale(0.97);transition:opacity .35s ease,transform .35s ease;pointer-events:none;visibility:hidden}
@@ -92,11 +92,12 @@ body{display:flex;justify-content:center;align-items:center;background:radial-gr
 .btn-ghost:hover{border-color:var(--text);color:var(--text)}
 
 /* ═══════════════ BATTLE ═══════════════ */
-#screen-battle{padding:.6rem .8rem;gap:.35rem}
+#screen-battle{padding:.6rem .8rem;gap:.35rem;overflow-y:auto}
 #screen-abilities,#screen-settings{z-index:2}
 #screen-map .overlay-dim{background:url('../assets/map_bg.png') center/cover no-repeat;opacity:1}
 #screen-camp .overlay-dim{background:url('../assets/camp_bg.png') center/cover no-repeat;opacity:1}
 #screen-abilities .overlay-dim{background:url('../assets/ability_select_bg.png') center/cover no-repeat;opacity:1}
+#screen-gameover{overflow-y:auto}
 #screen-gameover .overlay-dim{background:url('../assets/gameover_bg.png') center/cover no-repeat;opacity:0.9}
 #screen-victory .overlay-dim{background:url('../assets/victory_bg.png') center/cover no-repeat;opacity:0.88}
 #screen-settings .overlay-dim{background:url('../assets/settings_bg.png') center/cover no-repeat;opacity:0.92}
@@ -411,6 +412,27 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;hei
   .rps-icon{inset:0;width:100%;height:100%}
   .enemy-sprite{width:64px;height:64px}
   .ability-card{width:110px;padding:.8rem .4rem}
+}
+
+/* Short viewports (mobile landscape / small phones) */
+@media(max-height:700px){
+  #screen-battle{padding:.3rem .6rem;gap:.2rem}
+  .enemy-area{padding:.3rem .6rem}
+  .enemy-sprite{width:50px;height:50px}
+  .arena-throws{gap:.5rem;margin-bottom:.15rem}
+  .throw-icon{width:46px;height:46px;font-size:1.6rem}
+  .player-area{padding:.3rem .6rem}
+  .rps-btn{width:68px;height:72px}
+  .cards-hand{min-height:1.6rem;padding:.15rem 0}
+  .event-log{min-height:1.2rem;max-height:2rem}
+  .bar-container{height:10px}
+  .battle-result{font-size:.75rem;min-height:1em}
+}
+@media(max-height:600px){
+  .enemy-sprite{width:40px;height:40px}
+  .throw-icon{width:40px;height:40px;font-size:1.4rem}
+  .rps-btn{width:60px;height:64px}
+  .arena-labels{font-size:.6rem}
 }
 
 /* ─── Detail Popup ──────────────────────────────────────────────── */
