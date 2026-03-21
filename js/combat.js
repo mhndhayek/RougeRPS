@@ -81,6 +81,11 @@ export function calculatePlayerDamage({
   const multiplier = modifiers.damageMultiplier || 1;
   raw = Math.floor(raw * multiplier);
 
+  // Death Mark curse multiplier on the enemy
+  if (modifiers.curseMultiplier && modifiers.curseMultiplier > 1) {
+    raw = Math.floor(raw * modifiers.curseMultiplier);
+  }
+
   // Defense reduction
   let effectiveDefense = enemyDefense;
   if (modifiers.ignoreDefense) {
@@ -111,7 +116,7 @@ export function calculateEnemyDamage({
   playerShield = 0,
   modifiers = {},
 }) {
-  if (modifiers.blocked || modifiers.evaded || modifiers.deflected) {
+  if (modifiers.blocked || modifiers.evaded || modifiers.deflected || modifiers.sanctuary) {
     return { hpDamage: 0, shieldDamage: 0, totalDamage: 0 };
   }
 

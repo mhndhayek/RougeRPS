@@ -76,6 +76,11 @@ export function buildPlayerModifiers(player, enemy, outcome, rng = Math.random) 
     }
   }
 
+  // Death Mark curse on enemy amplifies player damage
+  if (enemy.damageCurseMultiplier && enemy.damageCurseMultiplier > 1) {
+    mods.curseMultiplier = enemy.damageCurseMultiplier;
+  }
+
   return mods;
 }
 
@@ -87,8 +92,14 @@ export function buildEnemyModifiers(player, rng = Math.random) {
     blocked: false,
     evaded: false,
     deflected: false,
+    sanctuary: false,
     thornsDamage: 0,
   };
+
+  // Sanctuary card effect — full damage immunity
+  if (player.sanctuaryDuration > 0) {
+    mods.sanctuary = true;
+  }
 
   for (const ability of player.abilities) {
     const e = ability.effect;

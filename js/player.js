@@ -24,6 +24,7 @@ export class Player {
     this.totalWinStreak = 0;
     this.secondWindUsed = false;
     this.scavengerCounter = 0;
+    this.sanctuaryDuration = 0;
     // Cumulative stat bonuses from abilities
     this.bonusDamage = 0;
     this.bonusDefense = 0;

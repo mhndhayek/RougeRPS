@@ -7,7 +7,7 @@ const SHOPKEEPERS = [
   {
     id: 'monster_girl',
     name: 'Lilith',
-    portrait: 'assets/shopkeeper_monster_girl.png',
+    portrait: 'assets/shopkeeper_monster_girl.jpg',
     greetings: [
       "Well, well... another lost soul wanders into my parlor~",
       "Don't be shy, darling. Everything here has a price... and so do you.",
@@ -40,6 +40,7 @@ export function generateShopItems(player, count = 5) {
     if (item.id === 'full_heal' && player.hp >= player.maxHp) return false;
     if (item.id === 'heal_potion' && player.hp >= player.maxHp) return false;
     if (item.id === 'random_card' && player.cards.length >= 5) return false;
+    if (item.effect.type === 'specific_card' && player.cards.length >= 5) return false;
     return true;
   });
 
@@ -121,6 +122,14 @@ export function applyShopPurchase(item, player) {
         events.push(`Replaced ${old.name} with ${equipItem.name}!`);
       } else {
         events.push(`Equipped: ${equipItem.name}!`);
+      }
+      break;
+    }
+    case 'specific_card': {
+      const cardDef = CARDS.find(c => c.id === item.effect.cardId);
+      if (cardDef) {
+        const added = player.addCard({ ...cardDef });
+        events.push(added ? `Got: ${cardDef.name}!` : 'Hand is full!');
       }
       break;
     }

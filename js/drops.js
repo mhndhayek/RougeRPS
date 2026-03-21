@@ -62,7 +62,7 @@ const DROP_TYPES = [
         type: 'heal',
         item: { amount: 15 },
         name: 'Health Potion',
-        icon: '🧪',
+        icon: `<img src="assets/item_heal_potion.jpg" class="icon-img">`,
         description: 'Restore 15 HP.',
         rarity: 'common',
       };

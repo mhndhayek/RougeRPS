@@ -66,7 +66,7 @@ body{display:flex;justify-content:center;align-items:center;background:radial-gr
 .shake{animation:screenShake 0.4s ease-out}
 
 /* ═══════════════ MENU ═══════════════ */
-#screen-menu{justify-content:center;align-items:center;text-align:center;padding:2rem;background:url('../assets/splash.png') center/cover no-repeat,radial-gradient(circle at 50% 40%,rgba(99,102,241,0.12),transparent 60%)}
+#screen-menu{justify-content:center;align-items:center;text-align:center;padding:2rem;background:url('../assets/splash.jpg') center/cover no-repeat,radial-gradient(circle at 50% 40%,rgba(99,102,241,0.12),transparent 60%)}
 #screen-menu::before{content:'';position:absolute;inset:0;background:rgba(7,7,20,0.72);pointer-events:none}
 #screen-menu .menu-content{position:relative;z-index:var(--z-content)}
 
@@ -110,14 +110,14 @@ body{display:flex;justify-content:center;align-items:center;background:radial-gr
 /* ═══════════════ BATTLE ═══════════════ */
 #screen-battle{padding:.6rem .8rem;gap:.35rem;overflow-y:auto}
 #screen-abilities,#screen-settings{z-index:var(--z-overlay)}
-#screen-map .overlay-dim{background:rgba(5,5,15,1) url('../assets/map_bg.png') center/cover no-repeat;opacity:1}
+#screen-map .overlay-dim{background:rgba(5,5,15,1) url('../assets/map_bg.jpg') center/cover no-repeat;opacity:1}
 #screen-camp .overlay-dim{background:rgba(5,5,15,1) url('../assets/camp_bg.png') center/cover no-repeat;opacity:1}
-#screen-abilities .overlay-dim{background:rgba(5,5,15,1) url('../assets/ability_select_bg.png') center/cover no-repeat;opacity:1}
+#screen-abilities .overlay-dim{background:rgba(5,5,15,1) url('../assets/ability_select_bg.jpg') center/cover no-repeat;opacity:1}
 #screen-gameover{overflow-y:auto}
-#screen-gameover .overlay-dim{background:rgba(5,5,15,1) url('../assets/gameover_bg.png') center/cover no-repeat;opacity:1}
+#screen-gameover .overlay-dim{background:rgba(5,5,15,1) url('../assets/gameover_bg.jpg') center/cover no-repeat;opacity:1}
 #screen-victory .overlay-dim{background:rgba(5,5,15,1) url('../assets/victory_bg.png') center/cover no-repeat;opacity:1}
-#screen-settings .overlay-dim{background:rgba(5,5,15,1) url('../assets/settings_bg.png') center/cover no-repeat;opacity:1}
-#screen-tutorial .overlay-dim{background:rgba(5,5,15,1) url('../assets/ability_select_bg.png') center/cover no-repeat;opacity:1}
+#screen-settings .overlay-dim{background:rgba(5,5,15,1) url('../assets/settings_bg.jpg') center/cover no-repeat;opacity:1}
+#screen-tutorial .overlay-dim{background:rgba(5,5,15,1) url('../assets/ability_select_bg.jpg') center/cover no-repeat;opacity:1}
 
 /* Biome backgrounds — base layer (CSS gradient) + SVG environment overlay + CSS particles */
 .biome-bg{position:absolute;inset:0;z-index:var(--z-biome);transition:background 1s;overflow:hidden}
@@ -609,7 +609,7 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;hei
 .progress-divider{height:1px;background:var(--border);margin:0.3rem 0}
 
 /* ─── Character Creator ────────────────────────────────────────── */
-#screen-character-select .overlay-dim{background:rgba(5,5,15,1) url('../assets/splash.png') center/cover no-repeat;opacity:1}
+#screen-character-select .overlay-dim{background:rgba(5,5,15,1) url('../assets/splash.jpg') center/cover no-repeat;opacity:1}
 .cc-content{overflow-y:auto;max-height:100vh;padding:1rem!important}
 .cc-container{width:100%;max-width:380px;display:flex;flex-direction:column;gap:0.8rem}
 .cc-title{font-family:var(--font-display);font-size:1.5rem;font-weight:700;color:var(--gold);text-shadow:0 0 15px var(--gold-glow);text-align:center}

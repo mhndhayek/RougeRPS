@@ -19,6 +19,10 @@ export class Enemy {
     // Status effects
     this.poison = 0;
     this.poisonDuration = 0;
+    this.inferno = 0;
+    this.infernoDuration = 0;
+    this.damageCurseMultiplier = 1;
+    this.damageCurseDuration = 0;
 
     // Boss ability system
     this.bossAbilities = [];
@@ -71,6 +75,37 @@ export class Enemy {
   addPoison(damage, duration) {
     this.poison = damage;
     this.poisonDuration = duration;
+  }
+
+  addInferno(damage, duration) {
+    this.inferno = damage;
+    this.infernoDuration = duration;
+  }
+
+  applyInferno() {
+    if (this.infernoDuration > 0) {
+      const dmg = this.takeDamage(this.inferno);
+      this.infernoDuration--;
+      if (this.infernoDuration <= 0) {
+        this.inferno = 0;
+      }
+      return dmg;
+    }
+    return 0;
+  }
+
+  addDamageCurse(multiplier, duration) {
+    this.damageCurseMultiplier = multiplier;
+    this.damageCurseDuration = duration;
+  }
+
+  tickDamageCurse() {
+    if (this.damageCurseDuration > 0) {
+      this.damageCurseDuration--;
+      if (this.damageCurseDuration <= 0) {
+        this.damageCurseMultiplier = 1;
+      }
+    }
   }
 
   // ─── Boss Ability Methods ──────────────────────────────────────────

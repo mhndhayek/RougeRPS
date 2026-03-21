@@ -69,6 +69,22 @@ export function applyCard(card, player, enemy) {
       result.immediateEnemyDamage = card.effect.damage;
       result.events.push(`Bomb dealt ${card.effect.damage} damage!`);
       break;
+
+    case 'death_mark':
+      enemy.addDamageCurse(card.effect.multiplier, card.effect.duration);
+      result.events.push(`Death Mark! Enemy takes ${Math.round((card.effect.multiplier - 1) * 100)}% more damage for ${card.effect.duration} rounds.`);
+      break;
+
+    case 'sanctuary':
+      result.modifiers._sanctuary = card.effect.duration;
+      player.sanctuaryDuration = card.effect.duration;
+      result.events.push(`Sanctuary! Protected from all damage for ${card.effect.duration} rounds.`);
+      break;
+
+    case 'inferno':
+      enemy.addInferno(card.effect.damage, card.effect.duration);
+      result.events.push(`Inferno! ${card.effect.damage} fire dmg for ${card.effect.duration} rounds.`);
+      break;
   }
 
   return result;

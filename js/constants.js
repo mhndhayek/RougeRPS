@@ -1,6 +1,7 @@
 // ─── Asset Icon Helpers ──────────────────────────────────────────────
-const cardImg = (name) => `<img src="assets/card_${name}.png" class="icon-img">`;
-const abilImg = (name) => `<img src="assets/ability_${name}.png" class="icon-img">`;
+const cardImg = (name) => `<img src="assets/card_${name}.jpg" class="icon-img" onerror="this.onerror=null;this.src='assets/card_${name}.png'">`;
+const abilImg = (name) => `<img src="assets/ability_${name}.jpg" class="icon-img" onerror="this.onerror=null;this.src='assets/ability_${name}.png'">`;
+const itemImg = (name) => `<img src="assets/item_${name}.jpg" class="icon-img" onerror="this.onerror=null;this.src='assets/${name}.png'">`;
 
 // ─── Game Configuration ──────────────────────────────────────────────
 export const GAME_CONFIG = {
@@ -132,6 +133,16 @@ export const ENEMY_TYPES = [
   },
   // ── Floors 6-10: Ruins ──
   {
+    id: 'skeleton_queen',
+    name: 'Skeleton Queen',
+    emoji: '👑',
+    hp: 32,
+    damage: 6,
+    defense: 5,
+    floor: 6,
+    description: 'A crowned sovereign of the undead, wreathed in necrotic flame.',
+  },
+  {
     id: 'zombie',
     name: 'Zombie',
     emoji: '🧟',
@@ -150,6 +161,16 @@ export const ENEMY_TYPES = [
     defense: 3,
     floor: 7,
     description: 'Wields forbidden magic.',
+  },
+  {
+    id: 'arcane_wizard',
+    name: 'Arcane Wizard',
+    emoji: '🔮',
+    hp: 30,
+    damage: 8,
+    defense: 4,
+    floor: 8,
+    description: 'Channels raw arcane energy through ancient sigils.',
   },
   {
     id: 'orc',
@@ -204,6 +225,16 @@ export const ENEMY_TYPES = [
     description: 'Nearly indestructible.',
   },
   {
+    id: 'necromancer',
+    name: 'Necromancer',
+    emoji: '🪦',
+    hp: 33,
+    damage: 9,
+    defense: 4,
+    floor: 13,
+    description: 'Raises the dead to fight at her command.',
+  },
+  {
     id: 'harpy',
     name: 'Harpy',
     emoji: '🦅',
@@ -244,6 +275,16 @@ export const ENEMY_TYPES = [
     defense: 6,
     floor: 16,
     description: 'Cold burns eternal.',
+  },
+  {
+    id: 'succubus',
+    name: 'Succubus',
+    emoji: '😈',
+    hp: 30,
+    damage: 12,
+    defense: 3,
+    floor: 17,
+    description: 'Drains your will with searing hellfire and dark charm.',
   },
   {
     id: 'assassin',
@@ -609,6 +650,30 @@ export const CARDS = [
     rarity: 'epic',
     effect: { type: 'bomb', damage: 10 },
   },
+  {
+    id: 'death_mark',
+    name: 'Death Mark',
+    icon: `<img src="assets/card_death_mark.jpg" class="icon-img">`,
+    description: 'Curse the enemy: they take +50% damage for 2 rounds.',
+    rarity: 'epic',
+    effect: { type: 'death_mark', multiplier: 1.5, duration: 2 },
+  },
+  {
+    id: 'sanctuary',
+    name: 'Sanctuary',
+    icon: `<img src="assets/card_sanctuary.jpg" class="icon-img">`,
+    description: 'Block all damage for 2 rounds.',
+    rarity: 'epic',
+    effect: { type: 'sanctuary', duration: 2 },
+  },
+  {
+    id: 'inferno',
+    name: 'Inferno',
+    icon: `<img src="assets/card_fireball_alt.jpg" class="icon-img">`,
+    description: 'Deal 5 fire damage for 4 rounds.',
+    rarity: 'rare',
+    effect: { type: 'inferno', damage: 5, duration: 4 },
+  },
 ];
 
 // ─── Rarity Colors ───────────────────────────────────────────────────
@@ -622,14 +687,16 @@ export const RARITY_COLORS = Object.freeze({
 
 // ─── Shop Items ─────────────────────────────────────────────────────
 export const SHOP_ITEMS = [
-  { id: 'heal_potion', name: 'Heal Potion', icon: cardImg('heal'), cost: 15, description: 'Restore 20 HP.', effect: { type: 'heal', value: 20 } },
-  { id: 'shield_potion', name: 'Shield Potion', icon: cardImg('shield'), cost: 20, description: 'Gain 15 shield.', effect: { type: 'shield', value: 15 } },
+  { id: 'heal_potion', name: 'Heal Potion', icon: itemImg('heal_potion'), cost: 15, description: 'Restore 20 HP.', effect: { type: 'heal', value: 20 } },
+  { id: 'shield_potion', name: 'Shield Potion', icon: itemImg('shield'), cost: 20, description: 'Gain 15 shield.', effect: { type: 'shield', value: 15 } },
   { id: 'damage_shard', name: 'Damage Shard', icon: abilImg('power_strike'), cost: 30, description: '+2 base damage.', effect: { type: 'stat', stat: 'bonusDamage', value: 2 } },
   { id: 'defense_shard', name: 'Defense Shard', icon: abilImg('iron_wall'), cost: 25, description: '+2 defense.', effect: { type: 'stat', stat: 'bonusDefense', value: 2 } },
-  { id: 'max_hp_gem', name: 'Max HP Gem', icon: abilImg('regeneration'), cost: 35, description: '+10 max HP.', effect: { type: 'maxhp', value: 10 } },
+  { id: 'max_hp_gem', name: 'Max HP Gem', icon: itemImg('heal_stone'), cost: 35, description: '+10 max HP.', effect: { type: 'maxhp', value: 10 } },
   { id: 'random_card', name: 'Random Card', icon: abilImg('collector'), cost: 20, description: 'Add a random card.', effect: { type: 'card' } },
   { id: 'weapon_reforge', name: 'Weapon Reforge', icon: abilImg('elemental_mastery'), cost: 40, description: 'Upgrade a random weapon.', effect: { type: 'weapon' } },
   { id: 'full_heal', name: 'Full Heal', icon: abilImg('second_wind'), cost: 50, description: 'Restore to max HP.', effect: { type: 'fullheal' } },
+  { id: 'bomb_scroll', name: 'Bomb Scroll', icon: itemImg('bomb'), cost: 25, description: 'Add a Bomb card to your hand.', effect: { type: 'specific_card', cardId: 'bomb' } },
+  { id: 'poison_vial', name: 'Poison Vial', icon: itemImg('card_poison'), cost: 22, description: 'Add a Poison card to your hand.', effect: { type: 'specific_card', cardId: 'poison' } },
 ];
 
 // ─── Equipment Definitions ──────────────────────────────────────────

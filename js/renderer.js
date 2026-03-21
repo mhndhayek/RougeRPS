@@ -1192,8 +1192,13 @@ export class Renderer {
       enemyArea.insertBefore(bg, enemyArea.firstChild);
     }
     // Use per-enemy room background, fallback to biome
-    const roomUrl = `assets/room_${enemy.id}.png`;
-    bg.style.backgroundImage = `url('${roomUrl}')`;
+    const roomUrlJpg = `assets/room_${enemy.id}.jpg`;
+    const roomUrlPng = `assets/room_${enemy.id}.png`;
+    // Prefer jpg, fallback to png
+    const testImg = new Image();
+    testImg.onload = () => { bg.style.backgroundImage = `url('${roomUrlJpg}')`; };
+    testImg.onerror = () => { bg.style.backgroundImage = `url('${roomUrlPng}')`; };
+    testImg.src = roomUrlJpg;
   }
 
   updateFloor() {
@@ -1657,7 +1662,7 @@ export class Renderer {
         desc: 'Rock beats Scissors, Scissors beats Paper, Paper beats Rock.',
         sub: 'Tap a button to make your choice each round.' },
       { title: 'Win to Deal Damage',
-        icons: `${imgIcon('assets/slime.png')} ⚔️ ${imgIcon('assets/player_hero.png')}`,
+        icons: `${imgIcon('assets/slime.jpg')} ⚔️ ${imgIcon('assets/player_hero.png')}`,
         desc: 'Win a round to damage the enemy. Lose and they hit you.',
         sub: 'Ties deal no damage. Watch the HP bars!' },
       { title: 'Cards & Abilities',

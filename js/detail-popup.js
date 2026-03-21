@@ -89,6 +89,9 @@ export class DetailPopup {
         case 'mirror': effectText = 'Ties count as wins this round.'; break;
         case 'steal': effectText = 'If you win this round, gain a random card.'; break;
         case 'deflect': effectText = 'Take zero damage if you lose this round.'; break;
+        case 'death_mark': effectText = `Curse the enemy: they take ${Math.round((e.multiplier - 1) * 100)}% more damage for ${e.duration} rounds.`; break;
+        case 'sanctuary': effectText = `Block all incoming damage for ${e.duration} rounds.`; break;
+        case 'inferno': effectText = `Deal ${e.damage} fire damage per round for ${e.duration} rounds (${e.damage * e.duration} total).`; break;
       }
     }
 

@@ -4,7 +4,7 @@
  * When sprite sheets exist, the SpriteAnimator uses them; otherwise falls back to static img.
  */
 
-const enemyImg = (name) => `<img src="assets/${name}.png" alt="${name}" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`;
+const enemyImg = (name) => `<img src="assets/${name}.jpg" alt="${name}" style="width:100%;height:100%;object-fit:contain;border-radius:8px" onerror="this.onerror=null;this.src='assets/${name}.png'">`;
 const weaponImg = (name) => `<img src="assets/${name}.png" alt="${name}" style="width:100%;height:100%">`;
 
 /**
@@ -85,6 +85,10 @@ export const ENEMY_SPRITES = {
   death_knight:   enemySprite('death_knight'),
   chaos_dragon:   enemySprite('chaos_dragon'),
   gold_goblin:    enemySprite('gold_goblin'),
+  skeleton_queen: enemySprite('skeleton_queen'),
+  arcane_wizard:  enemySprite('arcane_wizard'),
+  necromancer:    enemySprite('necromancer'),
+  succubus:       enemySprite('succubus'),
 };
 
 /**

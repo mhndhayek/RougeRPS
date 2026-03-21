@@ -286,6 +286,7 @@ export class Game {
         if (enemyMods.blocked) this.eventLog.push('Block Master!');
         if (enemyMods.evaded) this.eventLog.push('Evaded!');
         if (enemyMods.deflected) this.eventLog.push('Deflected!');
+        if (enemyMods.sanctuary) this.eventLog.push('Sanctuary protects you!');
 
         // Equipment: Thorn Band stacks with ability thorns
         const equipThorns = this.player.getEquipmentBonus('thornsDamage');
@@ -322,6 +323,27 @@ export class Game {
       this.player.totalDamageDealt += poisonDmg;
       result.poisonDamage = poisonDmg;
       this.eventLog.push(`Poison: ${poisonDmg} dmg`);
+    }
+
+    // Inferno DOT
+    const infernoDmg = this.enemy.applyInferno();
+    if (infernoDmg > 0) {
+      this.player.totalDamageDealt += infernoDmg;
+      result.infernoDamage = infernoDmg;
+      this.eventLog.push(`Inferno: ${infernoDmg} fire dmg`);
+    }
+
+    // Tick Death Mark curse duration
+    this.enemy.tickDamageCurse();
+
+    // Tick Sanctuary duration
+    if (this.player.sanctuaryDuration > 0) {
+      this.player.sanctuaryDuration--;
+      if (this.player.sanctuaryDuration > 0) {
+        this.eventLog.push(`Sanctuary: ${this.player.sanctuaryDuration} rounds left`);
+      } else {
+        this.eventLog.push('Sanctuary faded.');
+      }
     }
 
     const isGold = variant === VARIANT.GOLD || variant === VARIANT.DIAMOND;
