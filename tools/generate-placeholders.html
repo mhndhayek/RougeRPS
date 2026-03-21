@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head><title>Sprite Sheet Placeholder Generator</title></head>
+<body>
+<h2>Sprite Sheet Placeholder Generator</h2>
+<p>Open browser console and run <code>generateAll()</code> to download placeholder sprite sheets.</p>
+<p>Or click the button below:</p>
+<button onclick="generateAll()">Generate All Placeholders</button>
+<div id="log" style="font-family:monospace;margin-top:1rem"></div>
+<canvas id="canvas" style="display:none"></canvas>
+<script>
+// Enemy IDs and their theme colors
+const ENEMIES = {
+  slime: '#4caf50', rat: '#8b7355', bat: '#5c4a7a', goblin: '#6b8a3d',
+  skeleton: '#d4c5a9', zombie: '#5a7a5a', dark_mage: '#4a3a6a', orc: '#6b8a3d',
+  vampire: '#8a2a2a', dragon: '#c44', wraith: '#6a6a8a', golem: '#7a7a7a',
+  harpy: '#8a6a4a', lich: '#4a4a6a', demon_lord: '#9a2a2a', ice_elemental: '#4a8aaa',
+  assassin: '#2a2a3a', chimera: '#8a6a2a', death_knight: '#3a3a5a', chaos_dragon: '#aa2a5a',
+  gold_goblin: '#daa520',
+};
+
+const PLAYER_RACES = {
+  player_human: '#e0d6c8', player_dwarf: '#c8956e', player_elf: '#7ec8a0',
+  player_orc: '#6b8a3d', player_undead: '#8a7fbf',
+};
+
+const STATES = {
+  idle: { frames: 4, label: 'I' },
+  attack: { frames: 6, label: 'A' },
+  hit: { frames: 3, label: 'H' },
+  death: { frames: 6, label: 'D' },
+  throw: { frames: 4, label: 'T' },
+  ambient: { frames: 6, label: 'B' },
+};
+
+const FRAME_SIZE = 64;
+
+function generateSpriteSheet(id, color, state, stateConfig) {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const frames = stateConfig.frames;
+
+  canvas.width = FRAME_SIZE * frames;
+  canvas.height = FRAME_SIZE;
+
+  for (let f = 0; f < frames; f++) {
+    const x = f * FRAME_SIZE;
+    const progress = f / (frames - 1);
+
+    // Background — dark
+    ctx.fillStyle = '#111';
+    ctx.fillRect(x, 0, FRAME_SIZE, FRAME_SIZE);
+
+    // Character body — colored circle/shape with animation offset
+    const cx = x + FRAME_SIZE / 2;
+    let cy = FRAME_SIZE / 2;
+    let radius = 20;
+    let alpha = 1;
+
+    // Apply state-specific visual changes per frame
+    switch (state) {
+      case 'idle':
+        cy += Math.sin(progress * Math.PI * 2) * 3;
+        radius = 20 + Math.sin(progress * Math.PI * 2) * 2;
+        break;
+      case 'attack':
+        cy -= progress * 8;
+        radius = 20 + progress * 6;
+        break;
+      case 'hit':
+        cx + (progress < 0.5 ? -6 : 3);
+        radius = 20 - progress * 4;
+        break;
+      case 'death':
+        alpha = 1 - progress * 0.8;
+        radius = 20 - progress * 10;
+        cy += progress * 12;
+        break;
+      case 'throw':
+        radius = 18 + Math.abs(Math.sin(progress * Math.PI)) * 8;
+        break;
+      case 'ambient':
+        cy += Math.sin(progress * Math.PI) * 4;
+        radius = 20 + Math.cos(progress * Math.PI * 2) * 2;
+        break;
+    }
+
+    // Draw body
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(4, radius), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw eyes
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(cx - 5, cy - 4, 3, 0, Math.PI * 2);
+    ctx.arc(cx + 5, cy - 4, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(cx - 5, cy - 4, 1.5, 0, Math.PI * 2);
+    ctx.arc(cx + 5, cy - 4, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Frame number
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = '#fff';
+    ctx.font = '8px monospace';
+    ctx.fillText(`${stateConfig.label}${f}`, x + 2, 10);
+
+    ctx.globalAlpha = 1;
+  }
+
+  return canvas.toDataURL('image/png');
+}
+
+function downloadDataURL(dataURL, filename) {
+  const a = document.createElement('a');
+  a.href = dataURL;
+  a.download = filename;
+  a.click();
+}
+
+async function generateAll() {
+  const log = document.getElementById('log');
+  const allSprites = { ...ENEMIES, ...PLAYER_RACES };
+  let count = 0;
+
+  for (const [id, color] of Object.entries(allSprites)) {
+    for (const [state, config] of Object.entries(STATES)) {
+      const dataURL = generateSpriteSheet(id, color, state, config);
+      const filename = `${id}_${state}.png`;
+
+      // Convert to blob and trigger download
+      const blob = await (await fetch(dataURL)).blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      count++;
+      log.textContent = `Generated ${count} sprite sheets...`;
+      // Small delay to not overwhelm the browser
+      await new Promise(r => setTimeout(r, 50));
+    }
+  }
+  log.textContent = `Done! Generated ${count} sprite sheets. Move them to assets/sprites/`;
+}
+
+// Auto-generate without download — just create files for the inline data approach
+function generateAllInline() {
+  const log = document.getElementById('log');
+  const allSprites = { ...ENEMIES, ...PLAYER_RACES };
+  const results = {};
+
+  for (const [id, color] of Object.entries(allSprites)) {
+    for (const [state, config] of Object.entries(STATES)) {
+      const dataURL = generateSpriteSheet(id, color, state, config);
+      results[`${id}_${state}`] = dataURL;
+    }
+  }
+  log.textContent = `Generated ${Object.keys(results).length} inline sprite sheets.`;
+  window._spriteData = results;
+  return results;
+}
+</script>
+</body>
+</html>

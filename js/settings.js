@@ -6,6 +6,7 @@ const DEFAULTS = {
   volume: 0.3,
   musicEnabled: true,
   musicVolume: 0.35,
+  atmosphereEnabled: true,
 };
 
 export class Settings {

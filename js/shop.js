@@ -1,4 +1,4 @@
-import { SHOP_ITEMS, CARDS } from './constants.js';
+import { SHOP_ITEMS, CARDS, EQUIPMENT, EQUIPMENT_SLOTS, ALL_EQUIPMENT } from './constants.js';
 import { WEAPON_ELEMENTS } from './weapons.js';
 
 // ─── Shopkeeper Data ────────────────────────────────────────────────
@@ -6,13 +6,13 @@ import { WEAPON_ELEMENTS } from './weapons.js';
 const SHOPKEEPERS = [
   {
     id: 'monster_girl',
-    name: 'Nyx',
+    name: 'Lilith',
     portrait: 'assets/shopkeeper_monster_girl.png',
     greetings: [
-      "Welcome, adventurer~ See anything you like?",
-      "Ooh, a customer! I've got the best deals in the dungeon!",
-      "Step right up! Everything's enchanted, I promise~",
-      "Back so soon? I knew you couldn't resist my wares!",
+      "Well, well... another lost soul wanders into my parlor~",
+      "Don't be shy, darling. Everything here has a price... and so do you.",
+      "Mmm, you smell of battle and desperation. My favorite customers~",
+      "Back again? I knew you'd return... they always do.",
     ],
   },
   {
@@ -52,10 +52,23 @@ export function generateShopItems(player, count = 5) {
 
   // Scale prices slightly by floor (later floors = slightly more expensive)
   const floorScale = 1 + (player.floor - 1) * 0.02;
-  return shuffled.slice(0, count).map(item => ({
+  const items = shuffled.slice(0, count).map(item => ({
     ...item,
     cost: Math.round(item.cost * floorScale),
   }));
+
+  // Add 1 random equipment item to the shop
+  const equipItem = ALL_EQUIPMENT[Math.floor(Math.random() * ALL_EQUIPMENT.length)];
+  items.push({
+    id: equipItem.id,
+    name: equipItem.name,
+    icon: equipItem.icon,
+    cost: Math.round(equipItem.cost * floorScale),
+    description: equipItem.description,
+    effect: { type: 'equipment', item: { ...equipItem } },
+  });
+
+  return items;
 }
 
 // ─── Purchase Logic ─────────────────────────────────────────────────
@@ -101,6 +114,16 @@ export function applyShopPurchase(item, player) {
       player.hp = player.maxHp;
       events.push('Fully healed!');
       break;
+    case 'equipment': {
+      const equipItem = item.effect.item;
+      const old = player.equip(equipItem);
+      if (old) {
+        events.push(`Replaced ${old.name} with ${equipItem.name}!`);
+      } else {
+        events.push(`Equipped: ${equipItem.name}!`);
+      }
+      break;
+    }
   }
   return events;
 }

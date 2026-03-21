@@ -1,9 +1,13 @@
-import { STATE, RPS, RPS_ICONS, VARIANT, OUTCOME, RARITY_COLORS, GAME_CONFIG } from './constants.js';
-import { ENEMY_SPRITES, WEAPON_SPRITES, getBiomeForFloor } from './sprites.js';
+import { STATE, RPS, RPS_ICONS, VARIANT, OUTCOME, RARITY_COLORS, GAME_CONFIG, EQUIPMENT_SLOTS } from './constants.js';
+import { ENEMY_SPRITES, WEAPON_SPRITES, getBiomeForFloor, verifySpriteSheets, playerSprite } from './sprites.js';
+import { SpriteAnimator } from './sprite-animator.js';
+import { AnimationController } from './animation-controller.js';
+import { AtmosphereSystem } from './atmosphere.js';
 import { DROP_CONFIG } from './drops.js';
 import { BIOME_SVGS } from './biomes.js';
 import { DetailPopup, attachLongPress } from './detail-popup.js';
 import { NODE_ICONS, getAvailableNodes, NODE_TYPE } from './dungeon-map.js';
+import { renderCharacterCreator } from './character-creator.js';
 
 export class Renderer {
   constructor(game, audio) {
@@ -15,6 +19,10 @@ export class Renderer {
     this.damageFloatTimer = null;
     this.autoContinueTimer = null;
     this.currentBiomeClass = '';
+    this.enemySpriteAnimator = null;
+    this.playerSpriteAnimator = null;
+    this.animationController = null;
+    this.atmosphere = null;
     this.cacheDOM();
     this.bindEvents();
     this.detailPopup = new DetailPopup(this.game);
@@ -29,7 +37,7 @@ export class Renderer {
     this.biomeBg = document.getElementById('biome-bg');
 
     // Screens
-    ['menu', 'battle', 'abilities', 'shop', 'map', 'camp', 'gameover', 'victory', 'settings', 'tutorial'].forEach(id => {
+    ['menu', 'battle', 'abilities', 'shop', 'map', 'camp', 'gameover', 'victory', 'settings', 'tutorial', 'character-select'].forEach(id => {
       this.screens[id] = document.getElementById(`screen-${id}`);
     });
 
@@ -45,6 +53,7 @@ export class Renderer {
       enemyDefRow: document.getElementById('enemy-def-row'),
       enemyStatus: document.getElementById('enemy-status'),
       // Player
+      playerSpriteContainer: document.getElementById('player-sprite'),
       playerHpBar: document.getElementById('player-hp-bar'),
       playerHpText: document.getElementById('player-hp-text'),
       playerShieldBar: document.getElementById('player-shield-bar'),
@@ -106,7 +115,7 @@ export class Renderer {
       if (!localStorage.getItem('tutorialSeen')) {
         this.showTutorial();
       } else {
-        this.game.startRun();
+        this.game.showCharacterSelect();
       }
     });
 
@@ -130,11 +139,20 @@ export class Renderer {
             e.target.closest('.ability-card') ||
             e.target.closest('.rps-btn') ||
             e.target.closest('.detail-popup') ||
-            e.target.closest('.battle-log-overlay')) return;
+            e.target.closest('.battle-log-overlay') ||
+            e.target.closest('#equip-swap-overlay')) return;
         this.audio.click();
         this.clearAutoContinue();
         this.hideDropOverlay();
         this.game.continue();
+        // Check if equipment swap is pending
+        if (this.game.pendingEquipSwap) {
+          const slot = this.game.pendingEquipSwap.slot;
+          const current = this.game.player.equipment[slot];
+          if (current) {
+            this.showEquipSwapOverlay(current, this.game.pendingEquipSwap);
+          }
+        }
       });
     }
 
@@ -164,7 +182,7 @@ export class Renderer {
     // Game over / Victory
     document.getElementById('btn-retry').addEventListener('click', () => {
       this.audio.click();
-      this.game.startRun();
+      this.game.showCharacterSelect();
     });
     document.getElementById('btn-menu-go').addEventListener('click', () => {
       this.audio.click();
@@ -231,12 +249,26 @@ export class Renderer {
       this.game.campRest();
     });
     document.getElementById('btn-camp-upgrade').addEventListener('click', () => {
+      if (!this.game.player.cards.length) return;
       this.audio.click();
       this.showCampCardSelect('upgrade');
     });
     document.getElementById('btn-camp-remove').addEventListener('click', () => {
+      if (!this.game.player.cards.length) return;
       this.audio.click();
       this.showCampCardSelect('remove');
+    });
+
+    // Equipment swap buttons
+    document.getElementById('btn-equip-swap').addEventListener('click', () => {
+      this.audio.click();
+      this.hideEquipSwapOverlay();
+      this.game.equipSwapAccept();
+    });
+    document.getElementById('btn-equip-keep').addEventListener('click', () => {
+      this.audio.click();
+      this.hideEquipSwapOverlay();
+      this.game.equipSwapDecline();
     });
 
     // State change callback
@@ -314,7 +346,7 @@ export class Renderer {
         break;
 
       case STATE.ABILITY_SELECT:
-        this.showScreen('battle');
+        this.showScreen('abilities');
         this.renderAbilitySelect();
         break;
 
@@ -345,6 +377,11 @@ export class Renderer {
         this.showScreen('victory');
         this.renderVictory();
         this.clearBiome();
+        break;
+
+      case STATE.CHARACTER_SELECT:
+        this.showScreen('character-select');
+        this.renderCharacterSelect();
         break;
     }
 
@@ -410,6 +447,9 @@ export class Renderer {
       this.biomeBg.innerHTML = '';
       this.currentBiomeClass = '';
     }
+    if (this.atmosphere) {
+      this.atmosphere.pause();
+    }
   }
 
   // ─── Screen Shake ──────────────────────────────────────────────
@@ -431,6 +471,12 @@ export class Renderer {
     void sprite.offsetWidth;
     sprite.classList.add('enemy-hit');
     setTimeout(() => sprite.classList.remove('enemy-hit'), 300);
+    // Play sprite sheet hit animation
+    if (this.enemySpriteAnimator) {
+      this.enemySpriteAnimator.play('hit').then(() => {
+        if (this.game.enemy?.alive) this.enemySpriteAnimator.play('idle');
+      });
+    }
   }
 
   // ─── Enemy Dodge Animation ──────────────────────────────────
@@ -453,6 +499,7 @@ export class Renderer {
     void sprite.offsetWidth;
     sprite.classList.add('enemy-damaged');
     setTimeout(() => sprite.classList.remove('enemy-damaged'), 450);
+    // Sprite sheet damage animation handled by triggerHitFlash
   }
 
   // ─── Enemy Attack Lunge ──────────────────────────────────
@@ -464,6 +511,12 @@ export class Renderer {
     void sprite.offsetWidth;
     sprite.classList.add('enemy-attack');
     setTimeout(() => sprite.classList.remove('enemy-attack'), 450);
+    // Play sprite sheet attack animation
+    if (this.enemySpriteAnimator) {
+      this.enemySpriteAnimator.play('attack').then(() => {
+        if (this.game.enemy?.alive) this.enemySpriteAnimator.play('idle');
+      });
+    }
   }
 
   // ─── Boss Ability Bar ──────────────────────────────────────
@@ -519,20 +572,45 @@ export class Renderer {
   startIdleBreathing() {
     const sprite = this.elements.enemySprite;
     if (sprite) sprite.classList.add('idle');
+    // Also play sprite sheet idle if available
+    if (this.enemySpriteAnimator) {
+      this.enemySpriteAnimator.play('idle');
+    }
   }
 
   stopIdleBreathing() {
     const sprite = this.elements.enemySprite;
     if (sprite) sprite.classList.remove('idle');
+    if (this.enemySpriteAnimator) {
+      this.enemySpriteAnimator.stop();
+    }
   }
 
   // ─── Battle Rendering ──────────────────────────────────────────
 
-  renderBattleIntro() {
+  async renderBattleIntro() {
     const enemy = this.game.enemy;
 
-    // Set enemy sprite
-    this.elements.enemySprite.innerHTML = ENEMY_SPRITES[enemy.id] || '';
+    // Destroy previous sprite animators
+    if (this.enemySpriteAnimator) {
+      this.enemySpriteAnimator.destroy();
+      this.enemySpriteAnimator = null;
+    }
+
+    // Set up enemy sprite — try sprite sheets first, fall back to legacy img
+    const spriteConfig = ENEMY_SPRITES[enemy.id];
+    const hasSheets = spriteConfig ? await verifySpriteSheets(enemy.id) : false;
+
+    if (hasSheets && spriteConfig) {
+      this.enemySpriteAnimator = new SpriteAnimator(this.elements.enemySprite, spriteConfig);
+    } else {
+      // Legacy: inject static <img>
+      const legacyImg = spriteConfig ? spriteConfig.legacyImg : '';
+      this.elements.enemySprite.innerHTML = legacyImg;
+    }
+
+    // Set up player sprite
+    this.setupPlayerSprite();
 
     // Set biome background on enemy area
     this.updateEnemyAreaBg();
@@ -586,8 +664,116 @@ export class Renderer {
       }, 800);
     }
 
+    // Initialize animation controller
+    this.animationController = new AnimationController(
+      this.enemySpriteAnimator,
+      this.playerSpriteAnimator,
+      this.elements.enemySprite,
+      this.elements.playerSpriteContainer
+    );
+
+    // Set up atmosphere for current biome
+    this.setupAtmosphere();
+
     // Boss ability bar
     this.updateBossAbilityBar();
+  }
+
+  setupPlayerSprite() {
+    const container = this.elements.playerSpriteContainer;
+    if (!container) return;
+
+    if (this.playerSpriteAnimator) {
+      this.playerSpriteAnimator.destroy();
+      this.playerSpriteAnimator = null;
+    }
+
+    const raceId = this.game.player.race || 'human';
+    const spriteConfig = playerSprite(raceId);
+
+    // Try to load player sprite sheets
+    const img = new Image();
+    img.onload = () => {
+      this.playerSpriteAnimator = new SpriteAnimator(container, spriteConfig);
+      this.playerSpriteAnimator.play('idle');
+    };
+    img.onerror = () => {
+      // Legacy fallback — show static player image
+      container.innerHTML = spriteConfig.legacyImg;
+    };
+    img.src = spriteConfig.sheets.idle;
+  }
+
+  setupAtmosphere() {
+    const battleScreen = this.screens.battle;
+    if (!battleScreen) return;
+
+    // Create atmosphere layer if it doesn't exist
+    let atmosphereLayer = document.getElementById('atmosphere-layer');
+    if (!atmosphereLayer) {
+      atmosphereLayer = document.createElement('div');
+      atmosphereLayer.id = 'atmosphere-layer';
+      atmosphereLayer.className = 'atmosphere-layer';
+      // Insert after biome-bg
+      const biomeBg = document.getElementById('biome-bg');
+      if (biomeBg) {
+        biomeBg.after(atmosphereLayer);
+      } else {
+        battleScreen.insertBefore(atmosphereLayer, battleScreen.firstChild);
+      }
+    }
+
+    if (!this.atmosphere) {
+      this.atmosphere = new AtmosphereSystem(atmosphereLayer);
+    }
+
+    const biome = getBiomeForFloor(this.game.player.floor);
+    this.atmosphere.setEnvironment(biome.className);
+  }
+
+  // ─── Player Animation Triggers ──────────────────────────────────
+
+  triggerPlayerAttack() {
+    const container = this.elements.playerSpriteContainer;
+    if (!container) return;
+
+    if (this.playerSpriteAnimator) {
+      this.playerSpriteAnimator.play('attack').then(() => {
+        this.playerSpriteAnimator.play('idle');
+      });
+    }
+
+    container.classList.remove('player-attack');
+    void container.offsetWidth;
+    container.classList.add('player-attack');
+    setTimeout(() => container.classList.remove('player-attack'), 500);
+  }
+
+  triggerPlayerHit() {
+    const container = this.elements.playerSpriteContainer;
+    if (!container) return;
+
+    if (this.playerSpriteAnimator) {
+      this.playerSpriteAnimator.play('hit').then(() => {
+        this.playerSpriteAnimator.play('idle');
+      });
+    }
+
+    container.classList.remove('player-hit');
+    void container.offsetWidth;
+    container.classList.add('player-hit');
+    setTimeout(() => container.classList.remove('player-hit'), 300);
+  }
+
+  triggerPlayerDeath() {
+    const container = this.elements.playerSpriteContainer;
+    if (!container) return;
+
+    if (this.playerSpriteAnimator) {
+      this.playerSpriteAnimator.play('death');
+    }
+
+    container.classList.add('player-death');
   }
 
   renderPlayerTurn() {
@@ -609,6 +795,7 @@ export class Renderer {
     this.updateWeaponButtons();
     this.renderCards();
     this.renderAbilities();
+    this.renderEquipment();
 
     // Show predict hint
     if (this.game.revealedEnemyChoice) {
@@ -679,25 +866,35 @@ export class Renderer {
         this.elements.battleResult.textContent = `You deal ${r.playerDamage} damage!`;
         this.elements.battleResult.className = 'battle-result result-win';
         this.showDamageFloat(`-${r.playerDamage}`, 'damage-enemy');
-        // Hit flash + damage squish on enemy
+        // Player attack animation + hit flash + damage squish on enemy
+        this.triggerPlayerAttack();
         this.triggerHitFlash();
         this.triggerEnemyDamaged();
       }
     } else if (r.outcome === OUTCOME.LOSE) {
-      this.audio.lose();
-      this.elements.vsText.textContent = 'LOSE';
-      this.elements.vsText.className = 'vs-text result-lose';
-      const dmgText = r.enemyDamage.hpDamage + r.enemyDamage.shieldDamage;
-      this.elements.battleResult.textContent = dmgText > 0
-        ? `You take ${dmgText} damage!`
-        : 'No damage taken!';
-      this.elements.battleResult.className = 'battle-result result-lose';
-      if (dmgText > 0) {
-        this.showDamageFloat(`-${dmgText}`, 'damage-player');
-        // Screen shake on player damage + enemy attack lunge
-        this.triggerShake();
-        this.triggerEnemyAttack();
-        this.audio.damage();
+      if (r.playerDodged) {
+        this.audio.lose();
+        this.elements.vsText.textContent = 'DODGED!';
+        this.elements.vsText.className = 'vs-text result-tie';
+        this.elements.battleResult.textContent = 'Quick reflexes! You dodged the attack!';
+        this.elements.battleResult.className = 'battle-result result-tie';
+      } else {
+        this.audio.lose();
+        this.elements.vsText.textContent = 'LOSE';
+        this.elements.vsText.className = 'vs-text result-lose';
+        const dmgText = r.enemyDamage.hpDamage + r.enemyDamage.shieldDamage;
+        this.elements.battleResult.textContent = dmgText > 0
+          ? `You take ${dmgText} damage!`
+          : 'No damage taken!';
+        this.elements.battleResult.className = 'battle-result result-lose';
+        if (dmgText > 0) {
+          this.showDamageFloat(`-${dmgText}`, 'damage-player');
+          // Screen shake on player damage + enemy attack lunge + player hit
+          this.triggerShake();
+          this.triggerEnemyAttack();
+          this.triggerPlayerHit();
+          this.audio.damage();
+        }
       }
     } else {
       this.audio.tie();
@@ -731,6 +928,10 @@ export class Renderer {
       if (this.game.enemy.isBoss) this.audio.bossDefeated();
       this.stopIdleBreathing();
       this.elements.enemySprite.classList.add('enemy-death');
+      // Play sprite sheet death animation
+      if (this.enemySpriteAnimator) {
+        this.enemySpriteAnimator.play('death');
+      }
     } else {
       // Resume idle breathing after resolution
       setTimeout(() => this.startIdleBreathing(), 500);
@@ -749,9 +950,6 @@ export class Renderer {
 
   renderAbilitySelect() {
     const s = this.screens.abilities;
-    s.classList.remove('hidden');
-    void s.offsetWidth;
-    s.classList.add('active');
     const container = this.elements.abilityCards;
     container.innerHTML = '';
 
@@ -772,6 +970,18 @@ export class Renderer {
         s.classList.add('hidden');
       });
       container.appendChild(card);
+    });
+  }
+
+  // ─── Character Select Screen ──────────────────────────────────
+
+  renderCharacterSelect() {
+    const container = document.getElementById('cc-container');
+    if (!container) return;
+
+    renderCharacterCreator(container, ({ race, trait }) => {
+      this.audio.click();
+      this.game.startRun(race, trait);
     });
   }
 
@@ -797,27 +1007,28 @@ export class Renderer {
     container.innerHTML = '';
     items.forEach((item, idx) => {
       const el = document.createElement('div');
-      const affordable = gold >= item.cost;
+      const discount = this.game.player.shopDiscount || 0;
+      const effectiveCost = Math.max(1, Math.floor(item.cost * (1 - discount)));
+      const affordable = gold >= effectiveCost;
       el.className = 'shop-item' + (affordable ? '' : ' too-expensive');
+      const costLabel = discount > 0
+        ? `<s style="opacity:0.5">🪙 ${item.cost}</s> 🪙 ${effectiveCost}`
+        : `🪙 ${effectiveCost}`;
       el.innerHTML = `
         <div class="shop-item-icon">${item.icon}</div>
         <div class="shop-item-info">
           <div class="shop-item-name">${item.name}</div>
           <div class="shop-item-desc">${item.description}</div>
         </div>
-        <div class="shop-item-cost">🪙 ${item.cost}</div>
+        <div class="shop-item-cost" data-cost="${effectiveCost}">${costLabel}</div>
       `;
       if (affordable) {
         el.addEventListener('click', () => {
           this.audio.click();
           const result = this.game.purchaseShopItem(idx);
           if (result) {
-            el.classList.add('purchased');
-            el.classList.remove('too-expensive');
-            // Update gold display
-            document.getElementById('shop-gold-text').textContent = this.game.player.gold;
-            // Update affordability of remaining items
-            this.updateShopAffordability();
+            // Re-render the entire shop to fix indices after splice
+            this.renderShop();
           }
         });
       }
@@ -829,8 +1040,7 @@ export class Renderer {
     const gold = this.game.player.gold;
     const items = document.querySelectorAll('.shop-item:not(.purchased)');
     items.forEach(el => {
-      const costText = el.querySelector('.shop-item-cost')?.textContent;
-      const cost = parseInt(costText?.replace(/[^0-9]/g, '') || '0');
+      const cost = parseInt(el.querySelector('.shop-item-cost')?.dataset.cost || '0');
       if (gold < cost) {
         el.classList.add('too-expensive');
       } else {
@@ -850,7 +1060,8 @@ export class Renderer {
     const stats = this.game.player.getStats();
     const enemy = this.game.enemy;
     const carryover = Math.floor(this.game.player.gold * GAME_CONFIG.GOLD_CARRYOVER);
-    const enemySprite = enemy ? (ENEMY_SPRITES[enemy.id] || '') : '';
+    const spriteConf = enemy ? ENEMY_SPRITES[enemy.id] : null;
+    const enemySprite = spriteConf ? spriteConf.legacyImg : '';
     this.elements.gameoverFloor.textContent = `Floor ${stats.floor}`;
     this.elements.gameoverStats.innerHTML = `
       ${enemy ? `<div style="text-align:center;margin-bottom:0.4rem"><div style="width:48px;height:48px;margin:0 auto;overflow:hidden;border-radius:8px">${enemySprite}</div><div style="font-size:0.75rem;color:var(--text-dim)">Slain by ${enemy.name}</div></div>` : ''}
@@ -867,7 +1078,7 @@ export class Renderer {
     const stats = this.game.player.getStats();
     const winRate = stats.roundsPlayed > 0 ? Math.round((stats.roundsWon / stats.roundsPlayed) * 100) : 0;
     this.elements.victoryStats.innerHTML = `
-      <div style="text-align:center;margin-bottom:0.4rem"><div style="width:48px;height:48px;margin:0 auto;overflow:hidden;border-radius:8px">${ENEMY_SPRITES['chaos_dragon'] || ''}</div><div style="font-size:0.75rem;color:var(--gold)">Chaos Dragon Defeated!</div></div>
+      <div style="text-align:center;margin-bottom:0.4rem"><div style="width:48px;height:48px;margin:0 auto;overflow:hidden;border-radius:8px">${ENEMY_SPRITES['chaos_dragon']?.legacyImg || ''}</div><div style="font-size:0.75rem;color:var(--gold)">Chaos Dragon Defeated!</div></div>
       <div class="stat-row"><span>Enemies Defeated</span><span>${stats.enemiesDefeated}</span></div>
       <div class="stat-row"><span>Win Rate</span><span>${stats.roundsWon}/${stats.roundsPlayed} (${winRate}%)</span></div>
       <div class="stat-row"><span>Damage Dealt</span><span style="color:var(--green)">${stats.totalDamageDealt}</span></div>
@@ -892,9 +1103,10 @@ export class Renderer {
     }
 
     // Color based on HP
-    if (pct > 50) this.elements.enemyHpBar.style.background = 'var(--hp-high)';
-    else if (pct > 25) this.elements.enemyHpBar.style.background = 'var(--hp-mid)';
-    else this.elements.enemyHpBar.style.background = 'var(--hp-low)';
+    this.elements.enemyHpBar.classList.remove('hp-high','hp-mid','hp-low');
+    if (pct > 50) this.elements.enemyHpBar.classList.add('hp-high');
+    else if (pct > 25) this.elements.enemyHpBar.classList.add('hp-mid');
+    else this.elements.enemyHpBar.classList.add('hp-low');
   }
 
   updateEnemyDef() {
@@ -932,9 +1144,10 @@ export class Renderer {
     this.elements.playerHpBar.style.width = pct + '%';
     this.elements.playerHpText.textContent = `${p.hp} / ${p.maxHp}`;
 
-    if (pct > 50) this.elements.playerHpBar.style.background = 'var(--hp-high)';
-    else if (pct > 25) this.elements.playerHpBar.style.background = 'var(--hp-mid)';
-    else this.elements.playerHpBar.style.background = 'var(--hp-low)';
+    this.elements.playerHpBar.classList.remove('hp-high','hp-mid','hp-low');
+    if (pct > 50) this.elements.playerHpBar.classList.add('hp-high');
+    else if (pct > 25) this.elements.playerHpBar.classList.add('hp-mid');
+    else this.elements.playerHpBar.classList.add('hp-low');
 
     // Shield as visual bar
     if (this.elements.playerShieldBar && this.elements.playerShieldText) {
@@ -1026,12 +1239,16 @@ export class Renderer {
         weaponLabel.textContent = weapon.id !== 'normal' ? weapon.name : '';
       }
 
-      // Set border color based on weapon element
-      btn.style.borderColor = weapon.color || '';
-      if (weapon.glow && weapon.glow !== 'none') {
-        btn.style.boxShadow = weapon.glow;
+      // Set weapon color via CSS custom property
+      if (weapon.color) {
+        btn.style.setProperty('--weapon-color', weapon.color);
       } else {
-        btn.style.boxShadow = '';
+        btn.style.removeProperty('--weapon-color');
+      }
+      if (weapon.glow && weapon.glow !== 'none') {
+        btn.style.setProperty('--weapon-glow', weapon.glow);
+      } else {
+        btn.style.removeProperty('--weapon-glow');
       }
     });
   }
@@ -1105,6 +1322,49 @@ export class Renderer {
       el.title = buff.name;
       container.appendChild(el);
     });
+  }
+
+  // ─── Equipment ─────────────────────────────────────────────────
+
+  renderEquipment() {
+    const p = this.game.player;
+    for (const slot of EQUIPMENT_SLOTS) {
+      const el = document.getElementById(`equip-${slot}`);
+      if (!el) continue;
+      const item = p.equipment[slot];
+      const iconEl = el.querySelector('.equip-icon');
+      // Remove all rarity classes
+      el.classList.remove('equipped', 'rarity-common', 'rarity-uncommon', 'rarity-rare', 'rarity-epic');
+      if (item) {
+        iconEl.textContent = item.icon;
+        el.classList.add('equipped', `rarity-${item.rarity}`);
+        el.title = `${item.name}: ${item.description}`;
+      } else {
+        iconEl.textContent = '--';
+        el.title = slot.charAt(0).toUpperCase() + slot.slice(1) + ' (empty)';
+      }
+    }
+  }
+
+  showEquipSwapOverlay(currentItem, newItem) {
+    const overlay = document.getElementById('equip-swap-overlay');
+    if (!overlay) return;
+    document.getElementById('equip-swap-current-icon').textContent = currentItem.icon;
+    document.getElementById('equip-swap-current-name').textContent = currentItem.name;
+    document.getElementById('equip-swap-current-desc').textContent = currentItem.description;
+    document.getElementById('equip-swap-new-icon').textContent = newItem.icon;
+    document.getElementById('equip-swap-new-name').textContent = newItem.name;
+    document.getElementById('equip-swap-new-desc').textContent = newItem.description;
+    overlay.classList.remove('hidden');
+    void overlay.offsetWidth;
+    overlay.classList.add('drop-show');
+  }
+
+  hideEquipSwapOverlay() {
+    const overlay = document.getElementById('equip-swap-overlay');
+    if (!overlay) return;
+    overlay.classList.add('hidden');
+    overlay.classList.remove('drop-show');
   }
 
   // ─── Event Log ─────────────────────────────────────────────────
@@ -1240,8 +1500,9 @@ export class Renderer {
     // Disable upgrade/remove if no cards
     const upgradeBtn = document.getElementById('btn-camp-upgrade');
     const removeBtn = document.getElementById('btn-camp-remove');
-    if (upgradeBtn) upgradeBtn.style.opacity = p.cards.length > 0 ? '1' : '0.4';
-    if (removeBtn) removeBtn.style.opacity = p.cards.length > 0 ? '1' : '0.4';
+    const hasCards = p.cards.length > 0;
+    if (upgradeBtn) { upgradeBtn.classList.toggle('disabled', !hasCards); }
+    if (removeBtn) { removeBtn.classList.toggle('disabled', !hasCards); }
   }
 
   showCampCardSelect(action) {
@@ -1285,6 +1546,14 @@ export class Renderer {
       if (this.game.waitingForContinue) {
         this.hideDropOverlay();
         this.game.continue();
+        // Check if equipment swap is pending
+        if (this.game.pendingEquipSwap) {
+          const slot = this.game.pendingEquipSwap.slot;
+          const current = this.game.player.equipment[slot];
+          if (current) {
+            this.showEquipSwapOverlay(current, this.game.pendingEquipSwap);
+          }
+        }
       }
     }, delay);
   }
@@ -1339,8 +1608,11 @@ export class Renderer {
           damageText = 'IMMUNE';
         } else if (entry.bossDodged) {
           damageText = 'DODGED';
+        } else if (entry.playerDodged) {
+          damageText = 'DODGED!';
+          damageClass = 'none';
         } else if (entry.outcome === 'win' || (entry.outcome === 'tie' && entry.playerDamage > 0)) {
-          damageText = `-${entry.playerDamage}`;
+          damageText = `${entry.playerDamage}`;
           damageClass = 'dealt';
         } else if (entry.outcome === 'lose') {
           const totalTaken = entry.enemyDamage.hpDamage + entry.enemyDamage.shieldDamage;
@@ -1437,7 +1709,7 @@ export class Renderer {
     if (this.tutorialStep >= this.tutorialSlides.length) {
       this.hideTutorial();
       localStorage.setItem('tutorialSeen', '1');
-      this.game.startRun();
+      this.game.showCharacterSelect();
     } else {
       this.renderTutorialSlide();
     }
