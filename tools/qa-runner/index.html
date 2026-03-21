@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rogue RPS – QA Test Runner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #070714;
+      color: #f0ebe3;
+      padding: 1.5rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 { margin-bottom: 0.5rem; color: #fbbf24; font-size: 1.5rem; }
+    .subtitle { color: #a09bba; margin-bottom: 1rem; font-size: 0.85rem; }
+    .summary {
+      display: flex; gap: 1rem; margin-bottom: 1.5rem;
+      padding: 0.8rem 1rem; border-radius: 10px;
+      background: rgba(14,14,36,0.88); border: 1px solid rgba(255,255,255,0.07);
+    }
+    .summary-stat { text-align: center; }
+    .summary-stat .num { font-size: 1.4rem; font-weight: bold; }
+    .summary-stat .label { font-size: 0.7rem; color: #a09bba; text-transform: uppercase; }
+    .stat-pass .num { color: #34d399; }
+    .stat-fail .num { color: #ef4444; }
+    .stat-total .num { color: #60a5fa; }
+    .stat-time .num { color: #fbbf24; }
+    .controls { margin-bottom: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .btn {
+      padding: 0.4rem 1rem; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 0.85rem; font-weight: 600; transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: #fbbf24; color: #070714; }
+    .btn-ghost { background: rgba(255,255,255,0.08); color: #f0ebe3; }
+    .suite {
+      margin-bottom: 1rem; padding: 0.8rem 1rem; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(14,14,36,0.88);
+    }
+    .suite-header {
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; user-select: none;
+    }
+    .suite-header h3 { font-size: 0.95rem; }
+    .suite.pass .suite-header h3 { color: #34d399; }
+    .suite.fail .suite-header h3 { color: #ef4444; }
+    .suite-toggle { font-size: 0.75rem; color: #a09bba; }
+    .suite-tests { margin-top: 0.5rem; }
+    .suite-tests.collapsed { display: none; }
+    .test { padding: 0.2rem 0.4rem; font-size: 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .test:last-child { border-bottom: none; }
+    .test.pass { color: #a0d8a0; }
+    .test.fail { color: #ef4444; }
+    .error { display: block; padding: 0.15rem 0 0.15rem 1rem; font-size: 0.75rem; color: #ff6b6b; font-style: italic; }
+    #loading { color: #a09bba; font-style: italic; padding: 2rem 0; }
+    .badge { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
+    .badge-pass { background: rgba(52,211,153,0.15); color: #34d399; }
+    .badge-fail { background: rgba(239,68,68,0.15); color: #ef4444; }
+  </style>
+</head>
+<body>
+  <h1>Rogue RPS – QA Test Runner</h1>
+  <p class="subtitle">Comprehensive validation of all game systems</p>
+
+  <div class="summary" id="summary" style="display:none">
+    <div class="summary-stat stat-total"><div class="num" id="stat-total">0</div><div class="label">Total</div></div>
+    <div class="summary-stat stat-pass"><div class="num" id="stat-passed">0</div><div class="label">Passed</div></div>
+    <div class="summary-stat stat-fail"><div class="num" id="stat-failed">0</div><div class="label">Failed</div></div>
+    <div class="summary-stat stat-time"><div class="num" id="stat-time">0ms</div><div class="label">Duration</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="btn-run" disabled>Running...</button>
+    <button class="btn btn-ghost" id="btn-expand-all">Expand All</button>
+    <button class="btn btn-ghost" id="btn-collapse-all">Collapse All</button>
+  </div>
+
+  <div id="loading">Loading and running all test suites...</div>
+  <div id="results"></div>
+
+  <script type="module">
+    // Import all test suites
+    const startTime = performance.now();
+
+    // Core tests
+    import '../../tests/combat.test.js';
+    import '../../tests/player.test.js';
+    import '../../tests/enemy.test.js';
+    import '../../tests/abilities.test.js';
+    import '../../tests/cards.test.js';
+    import '../../tests/weapons.test.js';
+    import '../../tests/drops.test.js';
+    import '../../tests/boss.test.js';
+    // Extended tests
+    import '../../tests/shop.test.js';
+    import '../../tests/dungeon-map.test.js';
+    import '../../tests/settings.test.js';
+    import '../../tests/equipment.test.js';
+    import '../../tests/game-flow.test.js';
+
+    import { getResults } from '../../tests/framework.js';
+
+    const duration = Math.round(performance.now() - startTime);
+    const results = getResults();
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('summary').style.display = 'flex';
+
+    // Summary
+    document.getElementById('stat-total').textContent = results.total;
+    document.getElementById('stat-passed').textContent = results.passed;
+    document.getElementById('stat-failed').textContent = results.failed;
+    document.getElementById('stat-time').textContent = duration + 'ms';
+
+    // Render suites
+    const container = document.getElementById('results');
+    results.suites.forEach(suite => {
+      const status = suite.failed === 0 ? 'pass' : 'fail';
+      const div = document.createElement('div');
+      div.className = `suite ${status}`;
+      const badge = status === 'pass'
+        ? `<span class="badge badge-pass">${suite.passed}/${suite.tests.length}</span>`
+        : `<span class="badge badge-fail">${suite.failed} failed</span>`;
+      div.innerHTML = `
+        <div class="suite-header">
+          <h3>${status === 'pass' ? '&#10003;' : '&#10007;'} ${suite.name} ${badge}</h3>
+          <span class="suite-toggle">&#9660;</span>
+        </div>
+        <div class="suite-tests ${status === 'pass' ? 'collapsed' : ''}">
+          ${suite.tests.map(t => t.passed
+            ? `<div class="test pass">&#10003; ${t.name}</div>`
+            : `<div class="test fail">&#10007; ${t.name}<span class="error">${t.error}</span></div>`
+          ).join('')}
+        </div>
+      `;
+      div.querySelector('.suite-header').addEventListener('click', () => {
+        const tests = div.querySelector('.suite-tests');
+        tests.classList.toggle('collapsed');
+        div.querySelector('.suite-toggle').textContent = tests.classList.contains('collapsed') ? '\u25BC' : '\u25B2';
+      });
+      container.appendChild(div);
+    });
+
+    // Controls
+    const btnRun = document.getElementById('btn-run');
+    btnRun.textContent = 'Reload & Run';
+    btnRun.disabled = false;
+    btnRun.addEventListener('click', () => location.reload());
+
+    document.getElementById('btn-expand-all').addEventListener('click', () => {
+      document.querySelectorAll('.suite-tests').forEach(el => el.classList.remove('collapsed'));
+      document.querySelectorAll('.suite-toggle').forEach(el => el.textContent = '\u25B2');
+    });
+    document.getElementById('btn-collapse-all').addEventListener('click', () => {
+      document.querySelectorAll('.suite-tests').forEach(el => el.classList.add('collapsed'));
+      document.querySelectorAll('.suite-toggle').forEach(el => el.textContent = '\u25BC');
+    });
+
+    // Console output
+    console.log(`QA Tests: ${results.passed}/${results.total} passed, ${results.failed} failed (${duration}ms)`);
+    if (results.failed > 0) {
+      console.error('FAILURES:');
+      results.suites.forEach(s => s.tests.filter(t => !t.passed).forEach(t => {
+        console.error(`  [${s.name}] ${t.name}: ${t.error}`);
+      }));
+    } else {
+      console.log('ALL TESTS PASSED');
+    }
+
+    // Expose for automation
+    window.__QA_RESULTS = results;
+  </script>
+</body>
+</html>

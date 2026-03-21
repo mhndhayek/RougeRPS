@@ -1,4 +1,4 @@
-import { GAME_CONFIG, CARDS } from './constants.js';
+import { GAME_CONFIG, CARDS, EQUIPMENT_SLOTS } from './constants.js';
 import { WEAPON_ELEMENTS } from './weapons.js';
 
 export class Player {
@@ -6,7 +6,7 @@ export class Player {
     this.reset();
   }
 
-  reset() {
+  reset(raceData, traitData) {
     this.hp = GAME_CONFIG.PLAYER_START_HP;
     this.maxHp = GAME_CONFIG.PLAYER_MAX_HP;
     this.baseDamage = GAME_CONFIG.PLAYER_BASE_DAMAGE;
@@ -39,6 +39,38 @@ export class Player {
       paper: WEAPON_ELEMENTS.normal,
       scissors: WEAPON_ELEMENTS.normal,
     };
+
+    // Character creator: race & trait
+    this.race = raceData?.id || 'human';
+    this.raceName = raceData?.name || 'Human';
+    this.trait = traitData?.id || null;
+    this.traitName = traitData?.name || null;
+    this.shopDiscount = 0;
+    this.dodgeBonus = 0;
+
+    // Equipment slots
+    this.equipment = { helmet: null, armor: null, ring: null };
+
+    // Apply race modifiers
+    if (raceData?.modifiers) {
+      this._applyModifiers(raceData.modifiers);
+    }
+    // Apply trait modifiers
+    if (traitData?.modifiers) {
+      this._applyModifiers(traitData.modifiers);
+    }
+  }
+
+  _applyModifiers(mods) {
+    if (mods.bonusDamage) this.bonusDamage += mods.bonusDamage;
+    if (mods.bonusDefense) this.bonusDefense += mods.bonusDefense;
+    if (mods.maxHpMod) {
+      this.maxHp += mods.maxHpMod;
+      this.hp += mods.maxHpMod;
+    }
+    if (mods.goldChanceBonus) this.goldChanceBonus += mods.goldChanceBonus;
+    if (mods.shopDiscount) this.shopDiscount += mods.shopDiscount;
+    if (mods.dodgeBonus) this.dodgeBonus += mods.dodgeBonus;
   }
 
   get alive() {
@@ -149,5 +181,59 @@ export class Player {
       abilitiesCollected: this.abilities.length,
       goldEarned: this.goldEarned,
     };
+  }
+
+  // ─── Equipment ──────────────────────────────────────────────────
+
+  equip(item) {
+    if (!item || !item.slot) return null;
+    const old = this.equipment[item.slot];
+    if (old) this._removeEquipmentBonuses(old);
+    this.equipment[item.slot] = item;
+    this._applyEquipmentBonuses(item);
+    return old;
+  }
+
+  unequip(slot) {
+    const item = this.equipment[slot];
+    if (!item) return null;
+    this._removeEquipmentBonuses(item);
+    this.equipment[slot] = null;
+    return item;
+  }
+
+  _applyEquipmentBonuses(item) {
+    if (!item?.bonuses) return;
+    const b = item.bonuses;
+    if (b.bonusDamage) this.bonusDamage += b.bonusDamage;
+    if (b.bonusDefense) this.bonusDefense += b.bonusDefense;
+    if (b.goldChanceBonus) this.goldChanceBonus += b.goldChanceBonus;
+    if (b.dodgeBonus) this.dodgeBonus += b.dodgeBonus;
+    if (b.maxHpBonus) {
+      this.maxHp += b.maxHpBonus;
+      this.hp += b.maxHpBonus;
+    }
+  }
+
+  _removeEquipmentBonuses(item) {
+    if (!item?.bonuses) return;
+    const b = item.bonuses;
+    if (b.bonusDamage) this.bonusDamage -= b.bonusDamage;
+    if (b.bonusDefense) this.bonusDefense -= b.bonusDefense;
+    if (b.goldChanceBonus) this.goldChanceBonus -= b.goldChanceBonus;
+    if (b.dodgeBonus) this.dodgeBonus -= b.dodgeBonus;
+    if (b.maxHpBonus) {
+      this.maxHp -= b.maxHpBonus;
+      this.hp = Math.min(this.hp, this.maxHp);
+    }
+  }
+
+  getEquipmentBonus(key) {
+    let total = 0;
+    for (const slot of EQUIPMENT_SLOTS) {
+      const item = this.equipment[slot];
+      if (item?.bonuses?.[key]) total += item.bonuses[key];
+    }
+    return total;
   }
 }

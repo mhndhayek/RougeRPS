@@ -1,4 +1,4 @@
-import { CARDS } from './constants.js';
+import { CARDS, EQUIPMENT, EQUIPMENT_SLOTS } from './constants.js';
 import { getRandomWeaponElement } from './weapons.js';
 
 /**
@@ -65,6 +65,24 @@ const DROP_TYPES = [
         icon: '🧪',
         description: 'Restore 15 HP.',
         rarity: 'common',
+      };
+    },
+  },
+  {
+    type: 'equipment',
+    weight: 10,
+    label: 'Equipment',
+    generate: (rng) => {
+      const slotKey = EQUIPMENT_SLOTS[Math.floor(rng() * EQUIPMENT_SLOTS.length)];
+      const pool = EQUIPMENT[slotKey + 's']; // helmets, armors, rings
+      const item = { ...pool[Math.floor(rng() * pool.length)] };
+      return {
+        type: 'equipment',
+        item,
+        name: item.name,
+        icon: item.icon,
+        description: item.description,
+        rarity: item.rarity,
       };
     },
   },
@@ -152,6 +170,19 @@ export function applyDrop(drop, player) {
     case 'heal': {
       const healed = player.heal(drop.item.amount);
       events.push(`Healed ${healed} HP`);
+      break;
+    }
+
+    case 'equipment': {
+      const slot = drop.item.slot;
+      if (!player.equipment[slot]) {
+        player.equip(drop.item);
+        events.push(`Equipped: ${drop.name}`);
+      } else {
+        // Flag for swap UI — game.js will handle the choice
+        drop._pendingEquipChoice = true;
+        events.push(`Found: ${drop.name} (${slot} slot occupied)`);
+      }
       break;
     }
 

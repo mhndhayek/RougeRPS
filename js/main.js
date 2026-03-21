@@ -60,6 +60,18 @@ musicVolumeSlider.addEventListener('input', () => {
   document.getElementById('music-volume-value').textContent = Math.round(vol * 100) + '%';
 });
 
+// Atmosphere toggle
+const atmosphereToggle = document.getElementById('setting-atmosphere');
+atmosphereToggle.checked = settings.get('atmosphereEnabled');
+atmosphereToggle.addEventListener('change', () => {
+  const enabled = atmosphereToggle.checked;
+  settings.set('atmosphereEnabled', enabled);
+  if (renderer.atmosphere) {
+    if (enabled) renderer.atmosphere.resume();
+    else renderer.atmosphere.pause();
+  }
+});
+
 // Fullscreen toggle
 const fullscreenToggle = document.getElementById('setting-fullscreen');
 fullscreenToggle.checked = settings.get('fullscreen');
@@ -119,3 +131,28 @@ document.getElementById('btn-battle-settings').addEventListener('click', () => {
 
 // Prevent context menu in game
 document.getElementById('game-container').addEventListener('contextmenu', e => e.preventDefault());
+
+// ─── QA Console Entry Point ──────────────────────────────────────────
+window.__QA = {
+  game,
+  player: game.player,
+  renderer,
+  runTests() {
+    window.open('tools/qa-runner/', '_blank');
+    console.log('Opening QA test runner in new tab...');
+  },
+  listSuites() {
+    console.log('Available QA test suites:');
+    console.log('  - Combat, Player, Enemy, Abilities, Cards, Weapons, Drops, Boss');
+    console.log('  - Shop, Dungeon Map, Settings, Equipment, Game Flow');
+    console.log('Run window.__QA.runTests() to open the QA runner page.');
+  },
+};
+
+// Hidden shortcut: Ctrl+Shift+T opens QA runner
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key === 'T') {
+    e.preventDefault();
+    window.__QA.runTests();
+  }
+});

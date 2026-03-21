@@ -54,6 +54,7 @@ export const VARIANT = Object.freeze({
 // ─── Game States ─────────────────────────────────────────────────────
 export const STATE = Object.freeze({
   MENU: 'menu',
+  CHARACTER_SELECT: 'character_select',
   BATTLE_INTRO: 'battle_intro',
   PLAYER_TURN: 'player_turn',
   CARD_SELECT: 'card_select',
@@ -630,3 +631,35 @@ export const SHOP_ITEMS = [
   { id: 'weapon_reforge', name: 'Weapon Reforge', icon: abilImg('elemental_mastery'), cost: 40, description: 'Upgrade a random weapon.', effect: { type: 'weapon' } },
   { id: 'full_heal', name: 'Full Heal', icon: abilImg('second_wind'), cost: 50, description: 'Restore to max HP.', effect: { type: 'fullheal' } },
 ];
+
+// ─── Equipment Definitions ──────────────────────────────────────────
+export const EQUIPMENT_SLOTS = ['helmet', 'armor', 'ring'];
+
+export const EQUIPMENT = {
+  helmets: [
+    { id: 'iron_helm', name: 'Iron Helm', slot: 'helmet', icon: '🪖', description: '+3 defense', rarity: 'common',
+      bonuses: { bonusDefense: 3 }, cost: 25 },
+    { id: 'crown_insight', name: 'Crown of Insight', slot: 'helmet', icon: '👑', description: '+15% mind read chance', rarity: 'rare',
+      bonuses: { mindReadBonus: 0.15 }, cost: 45 },
+    { id: 'skull_cap', name: 'Skull Cap', slot: 'helmet', icon: '💀', description: '+2 damage, -1 defense', rarity: 'uncommon',
+      bonuses: { bonusDamage: 2, bonusDefense: -1 }, cost: 30 },
+  ],
+  armors: [
+    { id: 'chain_mail', name: 'Chain Mail', slot: 'armor', icon: '🛡️', description: '+5 defense, -1 damage', rarity: 'common',
+      bonuses: { bonusDefense: 5, bonusDamage: -1 }, cost: 30 },
+    { id: 'shadow_cloak', name: 'Shadow Cloak', slot: 'armor', icon: '🧥', description: '+10% dodge chance', rarity: 'rare',
+      bonuses: { dodgeBonus: 0.10 }, cost: 45 },
+    { id: 'berserker_vest', name: 'Berserker Vest', slot: 'armor', icon: '🦺', description: '+3 damage, take 10% more', rarity: 'uncommon',
+      bonuses: { bonusDamage: 3, damageTakenMultiplier: 0.10 }, cost: 35 },
+  ],
+  rings: [
+    { id: 'gold_ring', name: 'Gold Ring', slot: 'ring', icon: '💍', description: '+10% gold chance', rarity: 'uncommon',
+      bonuses: { goldChanceBonus: 0.10 }, cost: 30 },
+    { id: 'ring_vitality', name: 'Ring of Vitality', slot: 'ring', icon: '💎', description: '+15 max HP', rarity: 'rare',
+      bonuses: { maxHpBonus: 15 }, cost: 40 },
+    { id: 'thorn_band', name: 'Thorn Band', slot: 'ring', icon: '🌹', description: 'Reflect 2 damage when hit', rarity: 'uncommon',
+      bonuses: { thornsDamage: 2 }, cost: 35 },
+  ],
+};
+
+export const ALL_EQUIPMENT = [...EQUIPMENT.helmets, ...EQUIPMENT.armors, ...EQUIPMENT.rings];

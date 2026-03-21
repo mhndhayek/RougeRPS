@@ -43,8 +43,12 @@ export class Game {
 
   // ─── Game Flow ──────────────────────────────────────────────────
 
-  startRun() {
-    this.player.reset();
+  showCharacterSelect() {
+    this.setState(STATE.CHARACTER_SELECT);
+  }
+
+  startRun(raceData, traitData) {
+    this.player.reset(raceData, traitData);
     this.eventLog = [];
     this.pendingDrop = null;
     this.currentAct = 1;
@@ -70,13 +74,31 @@ export class Game {
     const cardEvents = dealStartingCards(this.player);
     this.eventLog = cardEvents;
 
+    this.pendingEquipSwap = null;
+
     this.setState(STATE.BATTLE_INTRO);
+
+    // Check mind read (ability + equipment) at battle start
+    this._checkMindRead();
 
     setTimeout(() => {
       if (this.state === STATE.BATTLE_INTRO) {
         this.setState(STATE.PLAYER_TURN);
       }
     }, 1000);
+  }
+
+  _checkMindRead() {
+    const ability = this.player.abilities.find(a => a.effect.passive === 'mindRead');
+    const abilityChance = ability ? ability.effect.chance : 0;
+    const equipChance = this.player.getEquipmentBonus('mindReadBonus');
+    const totalChance = abilityChance + equipChance;
+    if (totalChance > 0 && Math.random() < totalChance) {
+      const bias = this.enemy.isBoss ? this.enemy.getBossRPSBias() : null;
+      this.pendingEnemyChoice = getEnemyChoice(bias);
+      this.revealedEnemyChoice = this.pendingEnemyChoice;
+      this.eventLog.push(`Mind Read! Enemy will throw ${RPS_ICONS[this.pendingEnemyChoice]} ${this.pendingEnemyChoice.toUpperCase()}!`);
+    }
   }
 
   // ─── Card Play ──────────────────────────────────────────────────
@@ -226,8 +248,15 @@ export class Game {
         }
 
       } else if (outcome === OUTCOME.LOSE) {
+        // ─── Player Dodge (Quick trait) ──────────────────────
+        if (this.player.dodgeBonus > 0 && Math.random() < this.player.dodgeBonus) {
+          result.playerDodged = true;
+          this.eventLog.push('Quick reflexes! Dodged the attack!');
+        }
+
         const enemyMods = buildEnemyModifiers(this.player);
         if (this.activeCardModifiers.deflected) enemyMods.deflected = true;
+        if (result.playerDodged) enemyMods.evaded = true;
 
         // ─── Boss: Counter-Attack + Enrage Bonus ──────────────
         let bonusDmg = 0;
@@ -235,8 +264,13 @@ export class Game {
           bonusDmg = this.enemy.getBonusDamage();
         }
 
+        // Equipment: Berserker Vest amplifies incoming damage
+        const dmgTakenMult = this.player.getEquipmentBonus('damageTakenMultiplier');
+        const rawEnemyDmg = this.enemy.damage + bonusDmg;
+        const amplifiedDmg = dmgTakenMult > 0 ? Math.ceil(rawEnemyDmg * (1 + dmgTakenMult)) : rawEnemyDmg;
+
         const edmg = calculateEnemyDamage({
-          enemyDamage: this.enemy.damage + bonusDmg,
+          enemyDamage: amplifiedDmg,
           playerDefense: this.player.totalDefense,
           playerShield: this.player.shield,
           modifiers: enemyMods,
@@ -253,11 +287,14 @@ export class Game {
         if (enemyMods.evaded) this.eventLog.push('Evaded!');
         if (enemyMods.deflected) this.eventLog.push('Deflected!');
 
-        if (enemyMods.thornsDamage > 0 && edmg.totalDamage > 0) {
-          this.enemy.takeDamage(enemyMods.thornsDamage);
-          this.player.totalDamageDealt += enemyMods.thornsDamage;
-          result.thornsDamage = enemyMods.thornsDamage;
-          this.eventLog.push(`Thorns: ${enemyMods.thornsDamage} dmg`);
+        // Equipment: Thorn Band stacks with ability thorns
+        const equipThorns = this.player.getEquipmentBonus('thornsDamage');
+        const totalThorns = enemyMods.thornsDamage + equipThorns;
+        if (totalThorns > 0 && edmg.totalDamage > 0) {
+          this.enemy.takeDamage(totalThorns);
+          this.player.totalDamageDealt += totalThorns;
+          result.thornsDamage = totalThorns;
+          this.eventLog.push(`Thorns: ${totalThorns} dmg`);
         }
 
       } else {
@@ -334,9 +371,31 @@ export class Game {
     if (this.pendingDrop) {
       const dropEvents = applyDrop(this.pendingDrop, this.player);
       this.eventLog.push(...dropEvents);
+      // Check if equipment drop needs a swap decision
+      if (this.pendingDrop._pendingEquipChoice) {
+        this.pendingEquipSwap = this.pendingDrop.item;
+        this.pendingDrop = null;
+        // Renderer will show swap UI; resolvePostRound called after decision
+        return;
+      }
       this.pendingDrop = null;
     }
 
+    this.resolvePostRound();
+  }
+
+  equipSwapAccept() {
+    if (!this.pendingEquipSwap) return;
+    this.player.equip(this.pendingEquipSwap);
+    this.eventLog.push(`Equipped: ${this.pendingEquipSwap.name}!`);
+    this.pendingEquipSwap = null;
+    this.resolvePostRound();
+  }
+
+  equipSwapDecline() {
+    if (!this.pendingEquipSwap) return;
+    this.eventLog.push(`Kept current equipment.`);
+    this.pendingEquipSwap = null;
     this.resolvePostRound();
   }
 
@@ -479,9 +538,11 @@ export class Game {
   purchaseShopItem(index) {
     if (this.state !== STATE.SHOP) return null;
     const item = this.shopItems[index];
-    if (!item || this.player.gold < item.cost) return null;
+    if (!item) return null;
+    const effectiveCost = Math.max(1, Math.floor(item.cost * (1 - this.player.shopDiscount)));
+    if (this.player.gold < effectiveCost) return null;
 
-    this.player.spendGold(item.cost);
+    this.player.spendGold(effectiveCost);
     const events = applyShopPurchase(item, this.player);
     this.shopItems.splice(index, 1);
     return { item, events };
